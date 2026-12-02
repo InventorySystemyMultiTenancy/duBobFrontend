@@ -653,10 +653,16 @@ function CheckoutPage() {
               </p>
             </div>
           ) : isTotemMode ? (
-            <p className="mt-2 text-sm text-smoke">
-              Finalize o pagamento na maquininha. Assim que aprovar, esta tela
-              mostra o numero do pedido.
-            </p>
+            <>
+              <div className="mt-5 rounded-3xl bg-green-600 px-5 py-6 text-white shadow-lg">
+                <p className="text-3xl font-black leading-tight sm:text-4xl">
+                  Clique no botão verde da maquininha para realizar o pagamento
+                </p>
+              </div>
+              <p className="mt-3 text-sm text-smoke">
+                Assim que aprovar, esta tela mostra o numero do pedido.
+              </p>
+            </>
           ) : null}
           {!isTotemMode && pixCharge ? (
             <PixChargeBox charge={pixCharge} />
