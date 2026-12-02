@@ -237,9 +237,16 @@ function CartDrawer() {
 
             <button
               type="button"
+              onClick={goToMenu}
+              className="ui-btn ui-btn-outline ui-btn-lg mt-4 w-full"
+            >
+              Pedir mais
+            </button>
+            <button
+              type="button"
               disabled={!total}
               onClick={goToCheckout}
-              className="ui-btn ui-btn-primary ui-btn-lg mt-4 w-full"
+              className="ui-btn ui-btn-primary ui-btn-lg mt-2 w-full"
             >
               {isTotemMode
                 ? "Ir para pagamento"
