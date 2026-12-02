@@ -292,11 +292,7 @@ function TotemPage() {
   const handleGuestSubmit = (event) => {
     event.preventDefault();
 
-    if (guestName.trim().length < 2) {
-      toast.error("Informe seu nome.");
-      return;
-    }
-
+    // Nome é opcional: sem nome o pedido sai como "Cliente".
     guestMutation.mutate({ name: guestName.trim() });
   };
 
@@ -428,8 +424,8 @@ function TotemPage() {
                 className="w-full rounded-2xl border-4 border-transparent bg-white px-7 py-7 text-center text-3xl font-bold text-primary shadow-2xl outline-none transition placeholder:font-semibold placeholder:text-text-muted/60 focus:border-gold"
                 type="text"
                 autoComplete="off"
-                placeholder="Digite seu nome"
-                aria-label="Digite seu nome"
+                placeholder="Seu nome (opcional)"
+                aria-label="Seu nome (opcional)"
                 value={guestName}
                 onChange={(event) => setGuestName(event.target.value)}
               />
@@ -438,7 +434,7 @@ function TotemPage() {
                 type="submit"
                 disabled={guestMutation.isPending}
               >
-                {guestMutation.isPending ? "Entrando..." : "Entrar"}
+                {guestMutation.isPending ? "Abrindo..." : "Toque para pedir"}
               </button>
             </div>
           </form>

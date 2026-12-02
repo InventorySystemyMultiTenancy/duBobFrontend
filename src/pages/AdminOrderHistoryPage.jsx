@@ -423,8 +423,8 @@ function AdminOrderHistoryPage() {
                       {orderNumber(order)}
                     </span>
                     <span className="truncate text-sm font-semibold text-gray-900">
-                      {order.user?.name ??
-                        order.mesa?.name ??
+                      {order.user?.name ||
+                        order.mesa?.name ||
                         (order.mesa?.number ? `Mesa ${order.mesa.number}` : "—")}
                     </span>
                     {needsRefundFlag && (
@@ -533,8 +533,8 @@ function AdminOrderHistoryPage() {
                       <span className="font-semibold text-gray-900">
                         Cliente/Mesa:
                       </span>{" "}
-                      {order.user?.name ??
-                        order.mesa?.name ??
+                      {order.user?.name ||
+                        order.mesa?.name ||
                         (order.mesa?.number
                           ? `Mesa ${order.mesa.number}`
                           : "—")}

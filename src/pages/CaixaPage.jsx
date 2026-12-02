@@ -46,7 +46,7 @@ function getOrigin(order) {
     return {
       type: "Totem",
       title: totem ? `Totem ${totem[1]}` : "Totem",
-      subtitle: order.user?.name ?? "Cliente",
+      subtitle: order.user?.name || "Cliente",
       tone: "bg-indigo-50 text-indigo-800 border-indigo-200",
     };
   }
@@ -73,7 +73,7 @@ function getOrigin(order) {
     return {
       type: "Retirada",
       title: "Retirada no local",
-      subtitle: order.user?.name ?? "Cliente",
+      subtitle: order.user?.name || "Cliente",
       tone: "bg-amber-50 text-amber-800 border-amber-200",
     };
   }
@@ -82,14 +82,14 @@ function getOrigin(order) {
     return {
       type: "Entrega",
       title: "Entrega",
-      subtitle: order.user?.name ?? order.deliveryAddress,
+      subtitle: order.user?.name || order.deliveryAddress,
       tone: "bg-green-50 text-green-800 border-green-200",
     };
   }
 
   return {
     type: "Pedido",
-    title: order.user?.name ?? "Pedido",
+    title: order.user?.name || "Pedido",
     subtitle: "Balcao",
     tone: "bg-gray-50 text-gray-800 border-gray-200",
   };

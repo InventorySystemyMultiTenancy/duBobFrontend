@@ -91,7 +91,7 @@ function DeliveryMap({
         icon: pinIcon(numbered ? `${index + 1}` : "🏠", "#dc2626"),
       })
         .bindPopup(
-          `<strong>${numbered ? `${index + 1}. ` : ""}${escapeHtml(order.user?.name ?? "Endereço de entrega")}</strong><br/>` +
+          `<strong>${numbered ? `${index + 1}. ` : ""}${escapeHtml(order.user?.name || "Endereço de entrega")}</strong><br/>` +
             `${escapeHtml(order.deliveryAddress)}` +
             (eta ? `<br/><em>~${eta.tempoEstimado} min · ${eta.distanciaKm} km</em>` : ""),
         )

@@ -184,7 +184,7 @@ function getKitchenOrderTitle(order, t) {
     return t("KITCHEN_PICKUP", "Retirada");
   }
 
-  return order.user?.name ?? t("CLIENT_DASHBOARD_CLIENT", "Cliente");
+  return order.user?.name || t("CLIENT_DASHBOARD_CLIENT", "Cliente");
 }
 
 function getKitchenOrderSubtitle(order, t) {

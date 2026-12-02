@@ -390,7 +390,7 @@ function ClientDashboardPage() {
                       <a
                         href={buildWhatsAppUrl(
                           order,
-                          user?.name ?? t("CLIENT_DASHBOARD_CLIENT", "Cliente"),
+                          user?.name || t("CLIENT_DASHBOARD_CLIENT", "Cliente"),
                           t,
                         )}
                         target="_blank"

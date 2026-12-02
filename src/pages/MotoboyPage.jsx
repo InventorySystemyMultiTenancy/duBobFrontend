@@ -345,7 +345,7 @@ function MotoboyPage() {
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">
                     {index + 1}
                   </span>
-                  {order.user?.name}
+                  {order.user?.name || "Cliente"}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
                   {t("MOTOBOY_ORDER_PREFIX", "Pedido")}{" "}
