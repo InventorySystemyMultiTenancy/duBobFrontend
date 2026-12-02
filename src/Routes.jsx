@@ -15,6 +15,9 @@ const AdminTotensPage = lazyPage(() => import("./pages/AdminTotensPage.jsx"));
 const AdminPagamentosPage = lazyPage(
   () => import("./pages/AdminPagamentosPage.jsx"),
 );
+const AdminCaixaDeliveryPage = lazyPage(
+  () => import("./pages/AdminCaixaDeliveryPage.jsx"),
+);
 const AdminWhatsappPage = lazyPage(
   () => import("./pages/AdminWhatsappPage.jsx"),
 );
@@ -216,6 +219,7 @@ function AppRoutes() {
           <Route path="/admin/mesas" element={<AdminMesasPage />} />
           <Route path="/admin/totens" element={<AdminTotensPage />} />
           <Route path="/admin/pagamentos" element={<AdminPagamentosPage />} />
+          <Route path="/admin/caixa-delivery" element={<AdminCaixaDeliveryPage />} />
           <Route path="/admin/whatsapp" element={<AdminWhatsappPage />} />
           <Route path="/admin/ifood" element={<AdminIfoodPage />} />
           <Route path="/admin/promocoes" element={<AdminPromocoesPage />} />
