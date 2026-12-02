@@ -5,6 +5,11 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api.js";
 
 import PageHeader from "../components/PageHeader.jsx";
+import { SHOW_OTHER_PROVIDERS } from "../lib/paymentProviders.js";
+import { PdvButton } from "../components/MpPoint.jsx";
+import { isIntegrated, terminalInTotemPos, useMpTerminals } from "../lib/mpTerminals.js";
+
+const OTHER_TERMINAL = "__outra__";
 const EMPTY_FORM = {
   name: "",
   number: "",
@@ -20,8 +25,66 @@ function useSumUpOperators() {
     queryKey: ["admin-sumup-operators"],
     queryFn: async () =>
       (await api.get("/admin/settings/payment/sumup/operators")).data?.data ?? [],
+    enabled: SHOW_OTHER_PROVIDERS,
     retry: false,
   });
+}
+
+// Escolhe a maquininha Point na lista da conta (ou digita o ID).
+function TerminalPicker({ value, onChange, totem }) {
+  const { data: terminals = [], isLoading, isError } = useMpTerminals();
+  const known = terminals.some((terminal) => terminal.id === value);
+  const [manual, setManual] = useState(false);
+  const showInput = manual || (Boolean(value) && !isLoading && !known);
+
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-semibold text-gray-600">
+        Maquininha (Mercado Pago Point)
+      </label>
+      <select
+        value={showInput ? OTHER_TERMINAL : value}
+        onChange={(event) => {
+          if (event.target.value === OTHER_TERMINAL) {
+            setManual(true);
+            return;
+          }
+          setManual(false);
+          onChange(event.target.value);
+        }}
+        className="w-full rounded-2xl border border-gray-200 bg-white px-3 py-2.5 font-mono text-xs focus:border-secondary focus:outline-none"
+      >
+        <option value="">Nenhuma</option>
+        {terminals.map((terminal) => (
+          <option key={terminal.id} value={terminal.id}>
+            {terminal.id}
+            {isIntegrated(terminal) ? " · integrada" : " · não integrada"}
+            {terminalInTotemPos(terminal, totem) ? " · no caixa deste totem" : ""}
+          </option>
+        ))}
+        <option value={OTHER_TERMINAL}>Digitar o ID...</option>
+      </select>
+      {showInput ? (
+        <input
+          type="text"
+          maxLength={100}
+          placeholder="Ex: NEWLAND_N950__N950NCB801293324"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="mt-2 w-full rounded-2xl border border-gray-200 px-3 py-2.5 font-mono text-sm focus:border-secondary focus:outline-none"
+        />
+      ) : null}
+      <p className="mt-1 text-[10px] text-gray-400">
+        {isLoading
+          ? "Buscando as maquininhas da conta..."
+          : isError
+            ? "Não deu para listar as maquininhas da conta; digite o ID."
+            : totem?.mpPosExternalId
+              ? `No app do Mercado Pago, vincule a maquininha ao caixa ${totem.mpPosExternalId}.`
+              : "Ao salvar, o totem ganha um caixa próprio no Mercado Pago."}
+      </p>
+    </div>
+  );
 }
 
 function TotemModal({ totem, onClose }) {
@@ -51,9 +114,13 @@ function TotemModal({ totem, onClose }) {
         : await api.post("/totens", payload);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ["admin-totens"] });
-      toast.success(isEdit ? "Totem atualizado." : "Totem criado.");
+      if (!isEdit && response?.data?.mpPosError) {
+        toast.error(response.message, { duration: 10000 });
+      } else {
+        toast.success(isEdit ? "Totem atualizado." : response?.message || "Totem criado.");
+      }
       onClose();
     },
     onError: (error) => {
@@ -126,20 +193,16 @@ function TotemModal({ totem, onClose }) {
             </p>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-gray-600">
-              ID da maquininha (Mercado Pago)
-            </label>
-            <input
-              type="text"
-              maxLength={100}
-              placeholder="Ex: PAX_A867EC0ED627"
-              value={form.terminalId}
-              onChange={set("terminalId")}
-              className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 font-mono text-sm focus:border-secondary focus:outline-none"
-            />
-          </div>
+          <TerminalPicker
+            value={form.terminalId}
+            totem={totem}
+            onChange={(terminalId) =>
+              setForm((current) => ({ ...current, terminalId }))
+            }
+          />
 
+          {SHOW_OTHER_PROVIDERS ? (
+          <>
           <div>
             <label className="mb-1 block text-xs font-semibold text-gray-600">
               Maquininha SumUp
@@ -180,6 +243,8 @@ function TotemModal({ totem, onClose }) {
               atrás da maquininha.
             </p>
           </div>
+          </>
+          ) : null}
 
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-gray-200 p-3">
             <input
@@ -222,6 +287,90 @@ function TotemModal({ totem, onClose }) {
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+// Caixa do totem no Mercado Pago e o estado da maquininha nele.
+function TotemMpStatus({ totem }) {
+  const queryClient = useQueryClient();
+  const { data: terminals = [], isLoading, isError } = useMpTerminals();
+  const terminal = terminals.find((item) => item.id === totem.terminalId);
+
+  const posMutation = useMutation({
+    mutationFn: () => api.post(`/totens/${totem.id}/mp-caixa`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-totens"] });
+      toast.success("Caixa criado no Mercado Pago.");
+    },
+    onError: (error) =>
+      toast.error(
+        error?.response?.data?.error?.message || "Erro ao criar o caixa no Mercado Pago.",
+        { duration: 10000 },
+      ),
+  });
+
+  return (
+    <div className="mt-2 space-y-1 text-[11px]">
+      {totem.mpPosId ? (
+        <p className="text-gray-500">
+          Caixa Mercado Pago:{" "}
+          <span className="font-mono font-semibold text-gray-700">
+            {totem.mpPosExternalId || totem.mpPosId}
+          </span>
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-amber-600">Sem caixa no Mercado Pago.</span>
+          <button
+            type="button"
+            disabled={posMutation.isPending}
+            onClick={() => posMutation.mutate()}
+            className="rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          >
+            {posMutation.isPending ? "Criando..." : "Criar caixa"}
+          </button>
+        </div>
+      )}
+
+      {totem.terminalId ? (
+        <>
+          <p className="break-all text-gray-500">
+            Maquininha: <span className="font-mono">{totem.terminalId}</span>
+          </p>
+          {isLoading || isError ? null : !terminal ? (
+            <p className="text-amber-600">
+              Esta maquininha não aparece na conta Mercado Pago. Confira o ID.
+            </p>
+          ) : (
+            <>
+              {totem.mpPosId && !terminalInTotemPos(terminal, totem) ? (
+                <p className="text-amber-600">
+                  Não está no caixa deste totem. No app do Mercado Pago, vincule
+                  a maquininha ao caixa{" "}
+                  <span className="font-mono font-semibold">
+                    {totem.mpPosExternalId || totem.mpPosId}
+                  </span>
+                  .
+                </p>
+              ) : null}
+              {totem.mpPosId && terminalInTotemPos(terminal, totem) ? (
+                <p className="text-green-700">✓ Vinculada ao caixa deste totem</p>
+              ) : null}
+              {isIntegrated(terminal) ? (
+                <p className="text-green-700">✓ Modo integrado</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-amber-600">Não está em modo integrado.</span>
+                  <PdvButton terminalId={terminal.id} />
+                </div>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <p className="text-amber-500">Sem maquininha vinculada</p>
+      )}
     </div>
   );
 }
@@ -306,25 +455,16 @@ function TotemCard({ totem, onEdit }) {
           <p className="mt-1 break-all font-mono text-[11px] text-gray-500">
             {url}
           </p>
-          {totem.terminalId ? (
-            <p className="mt-1 font-mono text-[10px] text-gray-400">
-              Mercado Pago: {totem.terminalId}
-            </p>
-          ) : null}
-          {totem.sumupOperatorId ? (
+          <TotemMpStatus totem={totem} />
+          {SHOW_OTHER_PROVIDERS && totem.sumupOperatorId ? (
             <p className="mt-1 text-[10px] text-gray-400">
               SumUp: {sumupOperator?.name ?? "maquininha removida"}
               {sumupOperator?.readerId ? " · cobrança direto na maquininha" : ""}
             </p>
           ) : null}
-          {totem.stoneSerialNumber ? (
+          {SHOW_OTHER_PROVIDERS && totem.stoneSerialNumber ? (
             <p className="mt-1 font-mono text-[10px] text-gray-400">
               Stone: {totem.stoneSerialNumber}
-            </p>
-          ) : null}
-          {!totem.terminalId && !totem.sumupOperatorId && !totem.stoneSerialNumber ? (
-            <p className="mt-1 text-[10px] text-amber-500">
-              Sem maquininha vinculada
             </p>
           ) : null}
         </div>
@@ -412,10 +552,14 @@ function AdminTotensPage() {
       <div className="ui-page max-w-2xl">
 
       <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-        <p className="font-semibold">Rotas separadas por totem</p>
+        <p className="font-semibold">Como ligar a maquininha ao totem</p>
         <p className="mt-1">
-          Cadastre o numero e a maquininha de cada equipamento. O totem 1 usa
-          a rota <code className="font-mono">/totem1</code>, o totem 2 usa{" "}
+          1) Crie o totem: ele ganha um caixa próprio no Mercado Pago (ex:{" "}
+          <code className="font-mono">DUBOBTOTEM1</code>). 2) No app do Mercado
+          Pago, vincule a maquininha Point a esse caixa. 3) Edite o totem e
+          escolha a maquininha. 4) Ative o modo integrado e reinicie a
+          maquininha. O totem 1 usa a rota{" "}
+          <code className="font-mono">/totem1</code>, o totem 2 usa{" "}
           <code className="font-mono">/totem2</code>.
         </p>
       </div>

@@ -392,7 +392,7 @@ function AdminPanelPage() {
                 Pagamentos
               </h2>
               <p className="mt-0.5 text-xs text-smoke">
-                Escolher o banco das maquininhas (Mercado Pago, SumUp)
+                Mercado Pago e maquininhas
               </p>
             </div>
           </Link>

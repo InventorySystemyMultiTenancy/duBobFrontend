@@ -5,6 +5,9 @@ import { api } from "../lib/api.js";
 
 import PageHeader from "../components/PageHeader.jsx";
 import NoAutofillInput from "../components/NoAutofillInput.jsx";
+import { SHOW_OTHER_PROVIDERS } from "../lib/paymentProviders.js";
+import { PdvButton } from "../components/MpPoint.jsx";
+import { isIntegrated, useMpTerminals } from "../lib/mpTerminals.js";
 
 const PROVIDERS = [
   {
@@ -422,6 +425,121 @@ function MercadoPagoCredentials({ mp, inUse }) {
           {mutation.isPending ? "Validando..." : "Salvar Mercado Pago"}
         </button>
       </form>
+    </div>
+  );
+}
+
+// Maquininhas Point da conta: ID para copiar, modo e o totem do caixa.
+function MercadoPagoTerminals() {
+  const { data: terminals = [], isLoading, isError, error, refetch, isFetching } =
+    useMpTerminals();
+  const { data: totens = [] } = useQuery({
+    queryKey: ["admin-totens"],
+    queryFn: async () => (await api.get("/totens")).data?.data ?? [],
+  });
+
+  const totemOfPos = (terminal) =>
+    totens.find(
+      (totem) =>
+        (terminal.posId && totem.mpPosId === terminal.posId) ||
+        (terminal.externalPosId && totem.mpPosExternalId === terminal.externalPosId),
+    );
+  const totemUsing = (terminal) => totens.find((totem) => totem.terminalId === terminal.id);
+
+  const copy = async (value) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success("ID copiado.");
+    } catch {
+      toast.error("Não deu para copiar.");
+    }
+  };
+
+  return (
+    <div className="ui-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-gray-900">Maquininhas da conta</h2>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Todas as maquininhas Point da sua conta Mercado Pago. Para o
+            sistema mandar a cobrança, ela precisa estar em modo integrado e
+            vinculada ao caixa do totem.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="shrink-0 rounded-full border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:border-gray-400 disabled:opacity-50"
+        >
+          {isFetching ? "Atualizando..." : "Atualizar"}
+        </button>
+      </div>
+
+      {isLoading ? (
+        <p className="mt-4 text-sm text-gray-400">Consultando o Mercado Pago...</p>
+      ) : null}
+      {isError ? (
+        <p className="mt-4 text-sm text-red-400">
+          {errorMessage(error, "Falha ao consultar as maquininhas.")}
+        </p>
+      ) : null}
+      {!isLoading && !isError && !terminals.length ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
+          Nenhuma maquininha Point nesta conta.
+        </div>
+      ) : null}
+
+      <div className="mt-4 space-y-2">
+        {terminals.map((terminal) => {
+          const posTotem = totemOfPos(terminal);
+          const usedBy = totemUsing(terminal);
+          return (
+            <div key={terminal.id} className="rounded-2xl border border-gray-200 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 break-all font-mono text-sm font-semibold text-gray-900">
+                  {terminal.id}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => copy(terminal.id)}
+                  className="shrink-0 rounded-full bg-gold/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-gold/20"
+                >
+                  Copiar ID
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                {isIntegrated(terminal) ? (
+                  <span className="rounded-full bg-green-500/10 px-2 py-0.5 font-semibold text-green-700">
+                    Modo integrado ✓
+                  </span>
+                ) : (
+                  <>
+                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-700">
+                      Não integrada
+                    </span>
+                    <PdvButton terminalId={terminal.id} />
+                  </>
+                )}
+                <span className="text-gray-500">
+                  Caixa:{" "}
+                  {terminal.externalPosId || terminal.posId ? (
+                    <span className="font-mono">
+                      {terminal.externalPosId || terminal.posId}
+                    </span>
+                  ) : (
+                    "nenhum"
+                  )}
+                  {posTotem ? ` (${posTotem.name})` : ""}
+                </span>
+                {usedBy ? (
+                  <span className="text-gray-500">· Usada no {usedBy.name}</span>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -1024,7 +1142,13 @@ function ChannelSection({ channel, settings }) {
       <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
         {channel.title}
       </h2>
-      {PROVIDERS.filter((provider) => channel.providers.includes(provider.id)).map((provider) => (
+      {PROVIDERS.filter(
+        (provider) =>
+          channel.providers.includes(provider.id) &&
+          (SHOW_OTHER_PROVIDERS ||
+            provider.id === "MERCADO_PAGO" ||
+            provider.id === current),
+      ).map((provider) => (
         <ProviderCard
           key={provider.id}
           provider={provider}
@@ -1056,7 +1180,7 @@ function AdminPagamentosPage() {
         backTo="/admin"
         backLabel="Painel Admin"
         title="Pagamentos"
-        subtitle="Escolha o banco da maquininha e o banco do pagamento online."
+        subtitle="Credenciais do Mercado Pago e maquininhas da conta."
       />
       <div className="ui-page max-w-2xl space-y-5">
         {isLoading ? (
@@ -1076,23 +1200,31 @@ function AdminPagamentosPage() {
               <ChannelSection key={channel.key} channel={channel} settings={settings} />
             ))}
 
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-              <p className="font-semibold">Fica sempre no Mercado Pago</p>
-              <p className="mt-1">
-                O Pix pelo QR code no tablet da mesa continua no Mercado Pago,
-                qualquer que seja o banco escolhido acima.
-              </p>
-            </div>
+            {SHOW_OTHER_PROVIDERS ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                <p className="font-semibold">Fica sempre no Mercado Pago</p>
+                <p className="mt-1">
+                  O Pix pelo QR code no tablet da mesa continua no Mercado Pago,
+                  qualquer que seja o banco escolhido acima.
+                </p>
+              </div>
+            ) : null}
 
             <MercadoPagoCredentials
               mp={settings.mercadoPago}
               inUse={usesMercadoPago}
             />
 
-            {settings.stone ? <StoneCredentials stone={settings.stone} /> : null}
-            <SumUpCredentials sumup={settings.sumup} />
-            {settings.sumup.configured ? <SumUpOperators /> : null}
-            {settings.sumup.configured ? <SumUpAccountReaders /> : null}
+            {settings.mercadoPago.configured ? <MercadoPagoTerminals /> : null}
+
+            {SHOW_OTHER_PROVIDERS ? (
+              <>
+                {settings.stone ? <StoneCredentials stone={settings.stone} /> : null}
+                <SumUpCredentials sumup={settings.sumup} />
+                {settings.sumup.configured ? <SumUpOperators /> : null}
+                {settings.sumup.configured ? <SumUpAccountReaders /> : null}
+              </>
+            ) : null}
           </>
         ) : null}
       </div>
