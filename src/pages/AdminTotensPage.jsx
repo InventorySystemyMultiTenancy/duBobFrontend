@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
@@ -294,8 +294,39 @@ function TotemModal({ totem, onClose }) {
 // Caixa do totem no Mercado Pago e o estado da maquininha nele.
 function TotemMpStatus({ totem }) {
   const queryClient = useQueryClient();
-  const { data: terminals = [], isLoading, isError } = useMpTerminals();
+  const {
+    data: terminals = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useMpTerminals();
   const terminal = terminals.find((item) => item.id === totem.terminalId);
+  // Maquininhas que o Mercado Pago diz estarem no caixa deste totem
+  const inPos = totem.mpPosId
+    ? terminals.filter((item) => terminalInTotemPos(item, totem))
+    : [];
+
+  const linkMutation = useMutation({
+    mutationFn: (terminalId) => api.put(`/totens/${totem.id}`, { terminalId }),
+    onSuccess: (_data, terminalId) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-totens"] });
+      toast.success(`Maquininha ${terminalId} vinculada ao ${totem.name}.`);
+    },
+    onError: (err) =>
+      toast.error(err?.response?.data?.error?.message || "Erro ao vincular a maquininha."),
+  });
+
+  // Totem sem maquininha e exatamente uma no caixa dele: vincula sozinho.
+  const autoLinked = useRef(false);
+  const onlyInPos = !totem.terminalId && inPos.length === 1 ? inPos[0].id : null;
+  useEffect(() => {
+    if (!onlyInPos || autoLinked.current) return;
+    autoLinked.current = true;
+    linkMutation.mutate(onlyInPos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlyInPos]);
 
   const posMutation = useMutation({
     mutationFn: () => api.post(`/totens/${totem.id}/mp-caixa`),
@@ -368,8 +399,50 @@ function TotemMpStatus({ totem }) {
             </>
           )}
         </>
+      ) : linkMutation.isPending ? (
+        <p className="text-gray-500">Vinculando a maquininha do caixa...</p>
+      ) : inPos.length > 1 ? (
+        <div className="space-y-1">
+          <p className="text-amber-600">
+            Há {inPos.length} maquininhas no caixa deste totem. Escolha a dele:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {inPos.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => linkMutation.mutate(item.id)}
+                className="rounded-full border border-gray-200 px-3 py-1 font-mono text-[11px] text-gray-700 hover:border-secondary"
+              >
+                {item.id}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : (
-        <p className="text-amber-500">Sem maquininha vinculada</p>
+        <div className="space-y-1">
+          <p className="text-amber-500">Sem maquininha vinculada</p>
+          {isError ? (
+            <p className="text-red-500">
+              Não deu para consultar as maquininhas do Mercado Pago:{" "}
+              {error?.response?.data?.error?.message || "erro desconhecido"}
+            </p>
+          ) : totem.mpPosId && !isLoading ? (
+            <p className="text-gray-500">
+              O Mercado Pago ainda não mostra nenhuma maquininha no caixa{" "}
+              <span className="font-mono">{totem.mpPosExternalId || totem.mpPosId}</span>.
+              Se você acabou de vincular, atualize; ou escolha em Editar.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="rounded-full border border-gray-200 px-3 py-1 text-[11px] font-semibold text-gray-600 hover:border-gray-400 disabled:opacity-50"
+          >
+            {isFetching ? "Consultando..." : "Atualizar maquininhas"}
+          </button>
+        </div>
       )}
     </div>
   );
