@@ -208,6 +208,224 @@ function StoneCredentials({ stone }) {
   );
 }
 
+const inputClass =
+  "w-full rounded-2xl border border-gray-200 px-3 py-2.5 font-mono text-sm focus:border-secondary focus:outline-none";
+
+function MercadoPagoCredentials({ mp, inUse }) {
+  const queryClient = useQueryClient();
+  const [accessToken, setAccessToken] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [publicKey, setPublicKey] = useState(mp.publicKey ?? "");
+  const [clientId, setClientId] = useState(mp.clientId ?? "");
+  const [pixPayerEmail, setPixPayerEmail] = useState(mp.pixPayerEmail ?? "");
+  const [webhookSecret, setWebhookSecret] = useState("");
+
+  const mutation = useMutation({
+    mutationFn: async (payload) =>
+      (await api.put("/admin/settings/payment", payload)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-payment-settings"] });
+      setAccessToken("");
+      setClientSecret("");
+      setWebhookSecret("");
+      toast.success("Credenciais do Mercado Pago salvas.");
+    },
+    onError: (error) =>
+      toast.error(errorMessage(error, "Erro ao salvar as credenciais do Mercado Pago.")),
+  });
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const payload = {
+      mpPublicKey: publicKey.trim(),
+      mpClientId: clientId.trim(),
+      mpPixPayerEmail: pixPayerEmail.trim(),
+    };
+    if (accessToken.trim()) payload.mpAccessToken = accessToken.trim();
+    else if (mp.source !== "painel") {
+      return toast.error("Cole o Access Token do Mercado Pago.");
+    }
+    if (clientSecret.trim()) payload.mpClientSecret = clientSecret.trim();
+    if (webhookSecret.trim()) payload.mpWebhookSecret = webhookSecret.trim();
+    mutation.mutate(payload);
+  };
+
+  const field = (label, input) => (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-gray-600">{label}</span>
+      {input}
+    </label>
+  );
+
+  return (
+    <div className="ui-card p-5">
+      <h2 className="font-semibold text-gray-900">Mercado Pago</h2>
+      <p className="mt-0.5 text-xs text-gray-500">
+        Pegue as credenciais de produção em Suas integrações → sua aplicação →
+        Credenciais de produção, no painel de desenvolvedor do Mercado Pago. O
+        ID da maquininha Point é cadastrado em cada mesa e totem.
+      </p>
+
+      <div className="mt-3 grid gap-2 rounded-2xl bg-gray-50 p-3 text-xs sm:grid-cols-2">
+        <p>
+          <span className="text-gray-500">Access Token: </span>
+          {mp.configured ? (
+            <span className="font-semibold text-green-700">configurado ✓</span>
+          ) : (
+            <span className="font-semibold text-red-500">não configurado</span>
+          )}
+        </p>
+        <p>
+          <span className="text-gray-500">Client Secret: </span>
+          {mp.clientSecretConfigured ? (
+            <span className="font-semibold text-green-700">configurado ✓</span>
+          ) : (
+            <span className="text-gray-400">—</span>
+          )}
+        </p>
+        <p className="sm:col-span-2">
+          <span className="text-gray-500">Chave secreta do webhook: </span>
+          {mp.webhookSecretConfigured ? (
+            <span className="font-semibold text-green-700">
+              configurada ✓
+              {mp.webhookSecretSource === "env" ? (
+                <span className="ml-1 font-normal text-amber-600">
+                  (das variáveis do servidor: MP_WEBHOOK_SECRET)
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <span className="font-semibold text-amber-600">
+              não configurada (assinatura do webhook não é conferida)
+            </span>
+          )}
+        </p>
+        {mp.source === "env" ? (
+          <p className="text-amber-600 sm:col-span-2">
+            Usando o token antigo das variáveis do servidor (MP_ACCESS_TOKEN).
+            Salve o Access Token aqui para o sistema passar a usar o do painel.
+          </p>
+        ) : null}
+        {!mp.configured && inUse ? (
+          <p className="font-semibold text-red-500 sm:col-span-2">
+            O Mercado Pago está em uso, mas sem Access Token as cobranças falham.
+          </p>
+        ) : null}
+      </div>
+
+      {mp.webhookUrl ? (
+        <div className="mt-3 rounded-2xl border border-sky-200 bg-sky-50 p-3">
+          <p className="text-xs font-semibold text-gray-700">
+            URL do webhook (cole no Mercado Pago)
+          </p>
+          <p className="mt-0.5 text-[11px] text-gray-500">
+            Suas integrações → sua aplicação → Webhooks → Configurar
+            notificações, no modo produção. Marque os eventos de pagamentos,
+            de orders e da Point (maquininha). Depois de salvar, o Mercado Pago mostra a
+            Assinatura secreta: cole no campo “Chave secreta do webhook” abaixo.
+          </p>
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              type="text"
+              readOnly
+              value={mp.webhookUrl}
+              onFocus={(event) => event.target.select()}
+              className="min-w-0 flex-1 rounded-2xl border border-gray-200 bg-white px-3 py-2 font-mono text-xs text-gray-800"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(mp.webhookUrl);
+                  toast.success("URL do webhook copiada.");
+                } catch {
+                  toast.error("Não deu para copiar. Selecione o texto e copie.");
+                }
+              }}
+              className="shrink-0 rounded-full bg-secondary px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+            >
+              Copiar
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        {field(
+          "Access Token",
+          <NoAutofillInput
+            secret
+            placeholder={mp.source === "painel" ? "Trocar Access Token (APP_USR-...)" : "APP_USR-..."}
+            value={accessToken}
+            onChange={(event) => setAccessToken(event.target.value)}
+            className={inputClass}
+          />,
+        )}
+        {field(
+          "Public Key",
+          <NoAutofillInput
+            placeholder="APP_USR-..."
+            value={publicKey}
+            onChange={(event) => setPublicKey(event.target.value)}
+            className={inputClass}
+          />,
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {field(
+            "Client ID",
+            <NoAutofillInput
+              placeholder="Client ID"
+              value={clientId}
+              onChange={(event) => setClientId(event.target.value)}
+              className={inputClass}
+            />,
+          )}
+          {field(
+            "Client Secret",
+            <NoAutofillInput
+              secret
+              placeholder={mp.clientSecretConfigured ? "Trocar Client Secret" : "Client Secret"}
+              value={clientSecret}
+              onChange={(event) => setClientSecret(event.target.value)}
+              className={inputClass}
+            />,
+          )}
+        </div>
+        {field(
+          "Chave secreta do webhook",
+          <NoAutofillInput
+            secret
+            placeholder={
+              mp.webhookSecretSource === "painel"
+                ? "Trocar chave secreta do webhook"
+                : "Suas integrações → Webhooks → Assinatura secreta"
+            }
+            value={webhookSecret}
+            onChange={(event) => setWebhookSecret(event.target.value)}
+            className={inputClass}
+          />,
+        )}
+        {field(
+          "E-mail do pagador no Pix da mesa (opcional)",
+          <NoAutofillInput
+            placeholder="mesa@dubob.com"
+            value={pixPayerEmail}
+            onChange={(event) => setPixPayerEmail(event.target.value)}
+            className={inputClass}
+          />,
+        )}
+        <button
+          type="submit"
+          disabled={mutation.isPending}
+          className="rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        >
+          {mutation.isPending ? "Validando..." : "Salvar Mercado Pago"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function SumUpCredentials({ sumup }) {
   const queryClient = useQueryClient();
   const [apiKey, setApiKey] = useState("");
@@ -866,20 +1084,10 @@ function AdminPagamentosPage() {
               </p>
             </div>
 
-            {usesMercadoPago ? (
-              <div className="ui-card p-5">
-                <h2 className="font-semibold text-gray-900">Mercado Pago</h2>
-                <p className="mt-0.5 text-xs text-gray-500">
-                  As credenciais ficam no servidor (MP_ACCESS_TOKEN). O ID da
-                  maquininha Point é cadastrado em cada mesa e totem.
-                </p>
-                {!settings.mercadoPago.configured ? (
-                  <p className="mt-3 text-xs font-semibold text-red-500">
-                    MP_ACCESS_TOKEN não está definido no servidor.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+            <MercadoPagoCredentials
+              mp={settings.mercadoPago}
+              inUse={usesMercadoPago}
+            />
 
             {settings.stone ? <StoneCredentials stone={settings.stone} /> : null}
             <SumUpCredentials sumup={settings.sumup} />
