@@ -38,6 +38,7 @@ import ClientDashboardPage from "./pages/ClientDashboardPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import TotemPage from "./pages/TotemPage.jsx";
 const KitchenPage = lazyPage(() => import("./pages/KitchenPage.jsx"));
+const PrinterTestPage = lazyPage(() => import("./pages/PrinterTestPage.jsx"));
 const TVOrdersPage = lazyPage(() => import("./pages/TVOrdersPage.jsx"));
 import LoginPage from "./pages/LoginPage.jsx";
 const MotoboyPage = lazyPage(() => import("./pages/MotoboyPage.jsx"));
@@ -118,6 +119,7 @@ function AppRoutes() {
         <Route path="/normal" element={<ExitTotemEntry />} />
         <Route path="/" element={<HomeEntry />} />
         <Route path="/totem" element={<TotemPage />} />
+        <Route path="/teste-impressora" element={<PrinterTestPage />} />
         <Route path="/cardapio" element={<CardapioEntry />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/checkout/retorno" element={<CheckoutReturnPage />} />

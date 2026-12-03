@@ -171,7 +171,12 @@ function CheckoutPage() {
   );
 
   useEffect(() => {
-    if (!isTotemMode || !doneTotemOrder || !hasTotemPrinter()) return;
+    if (!isTotemMode || !doneTotemOrder) return;
+    if (!hasTotemPrinter()) {
+      setPrintStatus("unavailable");
+      console.warn("Totem sem impressora: Fully sem JavaScript Interface ou sem app Dubob.");
+      return;
+    }
     if (doneTotemOrder.id && wasPrinted(doneTotemOrder.id)) return;
     printReceipt(doneTotemOrder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -632,6 +637,11 @@ function CheckoutPage() {
           {printStatus === "ok" && (
             <p className="mt-4 text-lg font-bold text-secondary">
               Retire seu comprovante abaixo da tela.
+            </p>
+          )}
+          {printStatus === "unavailable" && (
+            <p className="mt-4 text-base font-bold text-text-muted">
+              Comprovante não impresso neste aparelho. Guarde o número da tela.
             </p>
           )}
           {printStatus === "error" && (

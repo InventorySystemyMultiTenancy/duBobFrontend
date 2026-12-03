@@ -192,7 +192,7 @@ export function buildTotemReceipt(order, { customerName, totemName, isCash = fal
   return Uint8Array.from(out);
 }
 
-function toBase64(bytes) {
+export function toBase64(bytes) {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -200,7 +200,7 @@ function toBase64(bytes) {
   return btoa(binary);
 }
 
-const RAWBT_PACKAGE = "ru.a402d.rawbtprinter";
+export const RAWBT_PACKAGE = "ru.a402d.rawbtprinter";
 
 function hasFullyRawBt() {
   return typeof window !== "undefined" && typeof window.fully?.startIntent === "function";
