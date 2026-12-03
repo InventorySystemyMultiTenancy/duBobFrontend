@@ -1,0 +1,254 @@
+// Impressão do comprovante no totem (impressora térmica PM801, ESC/POS).
+// Bobina de 80 mm com 72 mm impressos = 576 pontos; fonte padrão 12x24 =
+// 48 colunas. A página de código padrão da impressora já é WPC1252 (Latin I),
+// então o texto vai em CP1252 e os acentos saem certos sem trocar nada nela.
+//
+// Quem imprime é o app Android do totem (window.DubobPrinter, ver
+// dubobTotemApp/.../TotemPrinter.java). No navegador comum nada acontece.
+import { orderNumber } from "./orderNumber.js";
+import { parseItemNotes } from "./itemNotes.js";
+
+const COLUMNS = 48;
+const PRINTED_KEY = "pc_totem_printed_orders";
+const PRINT_TIMEOUT_MS = 40000;
+
+const ESC = 0x1b;
+const GS = 0x1d;
+const LF = 0x0a;
+
+// Caracteres do CP1252 fora do Latin-1 (0x80–0x9F).
+const CP1252_EXTRA = {
+  "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87,
+  "ˆ": 0x88, "‰": 0x89, "Š": 0x8a, "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e, "‘": 0x91,
+  "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "˜": 0x98,
+  "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
+};
+
+function encodeCp1252(text) {
+  const bytes = [];
+  // O "R$ 10,00" do toLocaleString usa espaço especial; vira espaço comum.
+  const clean = String(text ?? "").replace(/[\u00a0\u202f]/g, " ").normalize("NFC");
+  for (const char of clean) {
+    const code = char.codePointAt(0);
+    if (code === 0x0a || (code >= 0x20 && code < 0x7f) || (code >= 0xa0 && code <= 0xff)) {
+      bytes.push(code);
+    } else if (CP1252_EXTRA[char]) {
+      bytes.push(CP1252_EXTRA[char]);
+    } else if (char === "\t") {
+      bytes.push(0x20);
+    } else if (code > 0xff) {
+      // Emoji e afins: a impressora não tem; tira o acento se for letra composta.
+      const plain = char.normalize("NFD").replace(/[̀-ͯ]/g, "");
+      if (plain.length === 1 && plain.codePointAt(0) < 0x7f) bytes.push(plain.codePointAt(0));
+    }
+  }
+  return bytes;
+}
+
+function money(value) {
+  return Number(value ?? 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+// Quebra o texto em linhas de até `width` colunas, sem cortar palavras.
+function wrap(text, width, indent = "") {
+  const words = String(text ?? "").replace(/\s+/g, " ").trim().split(" ");
+  const lines = [];
+  let line = indent;
+  for (const word of words) {
+    if (!word) continue;
+    const candidate = line.trim() ? `${line} ${word}` : `${indent}${word}`;
+    if (candidate.length <= width) {
+      line = candidate;
+    } else {
+      if (line.trim()) lines.push(line);
+      line = `${indent}${word}`;
+      while (line.length > width) {
+        lines.push(line.slice(0, width));
+        line = indent + line.slice(width);
+      }
+    }
+  }
+  if (line.trim()) lines.push(line);
+  return lines;
+}
+
+// "2x Açaí 500 ml ........ R$ 30,00" com o preço alinhado à direita.
+function leftRight(left, right, width = COLUMNS) {
+  const room = width - right.length - 1;
+  const leftLines = wrap(left, room);
+  if (!leftLines.length) leftLines.push("");
+  const last = leftLines.pop();
+  return [...leftLines, `${last.padEnd(room)} ${right}`];
+}
+
+function paymentLabel(order, isCash) {
+  if (isCash) return "PAGAR EM DINHEIRO NO CAIXA";
+  const method = String(order?.paymentMethod ?? "").toUpperCase();
+  if (method.includes("PIX")) return "Pix - PAGO";
+  if (method.includes("DEBIT") || method.includes("DEBITO")) return "Cartão de débito - PAGO";
+  if (method.includes("CREDIT") || method.includes("CREDITO")) return "Cartão de crédito - PAGO";
+  return "Cartão na maquininha - PAGO";
+}
+
+export function buildTotemReceipt(order, { customerName, totemName, isCash = false } = {}) {
+  const out = [];
+  const raw = (...bytes) => out.push(...bytes);
+  const text = (value) => out.push(...encodeCp1252(value));
+  const line = (value = "") => {
+    text(value);
+    raw(LF);
+  };
+  const align = (mode) => raw(ESC, 0x61, mode); // 0 esquerda, 1 centro
+  const bold = (on) => raw(ESC, 0x45, on ? 1 : 0);
+  const size = (w, h) => raw(GS, 0x21, ((w - 1) << 4) | (h - 1));
+  const divider = () => line("-".repeat(COLUMNS));
+
+  raw(ESC, 0x40); // reinicia a impressora
+
+  align(1);
+  bold(true);
+  size(2, 2);
+  line("DUBOB");
+  size(1, 1);
+  bold(false);
+  line(isCash ? "Pedido - pagar no caixa" : "Comprovante do pedido");
+  raw(LF);
+
+  line("SENHA");
+  bold(true);
+  size(4, 4);
+  line(orderNumber(order));
+  size(1, 1);
+  bold(false);
+  if (customerName) {
+    bold(true);
+    size(2, 1);
+    wrap(customerName, COLUMNS / 2).forEach(line);
+    size(1, 1);
+    bold(false);
+  }
+  raw(LF);
+
+  align(0);
+  const createdAt = order?.createdAt ? new Date(order.createdAt) : new Date();
+  line(
+    createdAt.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  );
+  if (totemName) line(totemName);
+  divider();
+
+  for (const item of order?.items ?? []) {
+    const quantity = Number(item.quantity ?? 1);
+    const name = item.product?.name || item.productName || item.name || "Item";
+    const price = item.totalPrice ?? Number(item.unitPrice ?? 0) * quantity;
+    bold(true);
+    leftRight(`${quantity}x ${name}`, money(price)).forEach(line);
+    bold(false);
+    const { fields, complements, observation } = parseItemNotes(item.notes);
+    fields.forEach((field) => wrap(`${field.label}: ${field.value}`, COLUMNS, "   ").forEach(line));
+    if (complements.length) {
+      wrap(`Complementos: ${complements.join(", ")}`, COLUMNS, "   ").forEach(line);
+    }
+    if (item.removedIngredients) {
+      wrap(`Sem: ${item.removedIngredients}`, COLUMNS, "   ").forEach(line);
+    }
+    if (observation) wrap(`Obs: ${observation}`, COLUMNS, "   ").forEach(line);
+  }
+
+  divider();
+  bold(true);
+  size(1, 2);
+  leftRight("TOTAL", money(order?.total)).forEach(line);
+  size(1, 1);
+  bold(false);
+  line(paymentLabel(order, isCash));
+  divider();
+
+  align(1);
+  if (isCash) {
+    wrap("Leve este papel ao caixa e pague para o pedido ir para a cozinha.", COLUMNS).forEach(line);
+  } else {
+    wrap("Aguarde sua senha ser chamada. Obrigado pela preferência!", COLUMNS).forEach(line);
+  }
+  line("Documento sem valor fiscal");
+
+  raw(ESC, 0x64, 4); // avança 4 linhas para passar da lâmina
+  raw(GS, 0x56, 0x42, 0x00); // corte parcial
+
+  return Uint8Array.from(out);
+}
+
+function toBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+export function hasTotemPrinter() {
+  return typeof window !== "undefined" && typeof window.DubobPrinter?.print === "function";
+}
+
+function printedOrders() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PRINTED_KEY));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function markPrinted(orderId) {
+  try {
+    const list = printedOrders().filter((id) => id !== orderId);
+    list.push(orderId);
+    localStorage.setItem(PRINTED_KEY, JSON.stringify(list.slice(-50)));
+  } catch {
+    // sem storage: só não evita a reimpressão se a página recarregar
+  }
+}
+
+export function wasPrinted(orderId) {
+  return printedOrders().includes(orderId);
+}
+
+// Manda o comprovante para a impressora. Resolve { ok, error }; nunca rejeita.
+export function printTotemReceipt(order, options = {}) {
+  if (!hasTotemPrinter()) {
+    return Promise.resolve({ ok: false, error: "sem impressora neste aparelho" });
+  }
+  const jobId = `job${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+  return new Promise((resolve) => {
+    let timer;
+    const onResult = (event) => {
+      if (event.detail?.jobId !== jobId) return;
+      window.removeEventListener("dubob-print-result", onResult);
+      window.clearTimeout(timer);
+      resolve({ ok: Boolean(event.detail.ok), error: event.detail.error ?? null });
+    };
+    timer = window.setTimeout(() => {
+      window.removeEventListener("dubob-print-result", onResult);
+      resolve({ ok: false, error: "a impressora não respondeu" });
+    }, PRINT_TIMEOUT_MS);
+    window.addEventListener("dubob-print-result", onResult);
+    try {
+      const bytes = buildTotemReceipt(order, options);
+      if (order?.id) markPrinted(order.id);
+      window.DubobPrinter.print(toBase64(bytes), jobId);
+    } catch (error) {
+      window.removeEventListener("dubob-print-result", onResult);
+      window.clearTimeout(timer);
+      resolve({ ok: false, error: error?.message || "erro ao montar o comprovante" });
+    }
+  });
+}

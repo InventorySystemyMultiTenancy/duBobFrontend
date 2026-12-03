@@ -17,6 +17,11 @@ import {
   TOTEM_SLUG_KEY,
 } from "../lib/totemMode.js";
 import { spokenOrder, useTotemVoice } from "../lib/totemVoice.js";
+import {
+  hasTotemPrinter,
+  printTotemReceipt,
+  wasPrinted,
+} from "../lib/totemPrinter.js";
 
 import PageHeader from "../components/PageHeader.jsx";
 import { orderNumber } from "../lib/orderNumber.js";
@@ -121,6 +126,8 @@ function CheckoutPage() {
   const [onlineWindow, setOnlineWindow] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [doneSecondsLeft, setDoneSecondsLeft] = useState(TOTEM_DONE_SECONDS);
+  // Comprovante impresso no totem: "printing" | "ok" | "error" | null
+  const [printStatus, setPrintStatus] = useState(null);
   const pollRef = useRef(null);
 
   const finishedRef = useRef(false);
@@ -146,6 +153,29 @@ function CheckoutPage() {
   useEffect(() => {
     if (doneTotemOrder && doneSecondsLeft === 0) finishTotemOrder();
   }, [doneTotemOrder, doneSecondsLeft, finishTotemOrder]);
+
+  // Pagamento aprovado no totem: imprime o comprovante sozinho, uma vez por pedido.
+  const printReceipt = useCallback(
+    (order) => {
+      setPrintStatus("printing");
+      printTotemReceipt(order, {
+        customerName: user?.name || "",
+        totemName: currentTotemName || "",
+        isCash: !paidTotemOrder,
+      }).then(({ ok, error }) => {
+        setPrintStatus(ok ? "ok" : "error");
+        if (!ok) console.warn("Impressão do comprovante falhou:", error);
+      });
+    },
+    [user?.name, currentTotemName, paidTotemOrder],
+  );
+
+  useEffect(() => {
+    if (!isTotemMode || !doneTotemOrder || !hasTotemPrinter()) return;
+    if (doneTotemOrder.id && wasPrinted(doneTotemOrder.id)) return;
+    printReceipt(doneTotemOrder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTotemMode, doneTotemOrder]);
 
   // Esperando a maquininha: o timeout do totem não pode voltar para o início,
   // e o pedido fica salvo até aprovar, recusar ou cancelar.
@@ -594,6 +624,30 @@ function CheckoutPage() {
               ? "Seu pedido vai para a cozinha assim que o caixa receber o pagamento."
               : "Seu pedido foi enviado para a cozinha."}
           </p>
+          {printStatus === "printing" && (
+            <p className="mt-4 text-lg font-bold text-text-muted">
+              Imprimindo seu comprovante...
+            </p>
+          )}
+          {printStatus === "ok" && (
+            <p className="mt-4 text-lg font-bold text-secondary">
+              Retire seu comprovante abaixo da tela.
+            </p>
+          )}
+          {printStatus === "error" && (
+            <div className="mt-4">
+              <p className="text-lg font-bold text-red-600">
+                Não foi possível imprimir. Guarde o número da tela.
+              </p>
+              <button
+                type="button"
+                onClick={() => printReceipt(doneTotemOrder)}
+                className="mt-3 rounded-full border-2 border-secondary px-8 py-3 text-lg font-black uppercase text-secondary"
+              >
+                Tentar imprimir de novo
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={finishTotemOrder}
