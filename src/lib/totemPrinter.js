@@ -101,7 +101,7 @@ function paymentLabel(order, isCash) {
 // Monta o cupom. "escpos": bytes com comandos da impressora (negrito, letra
 // grande, corte). "text": o mesmo cupom em texto puro, centralizado com espaços
 // (para o RawBT grátis, que não aceita comandos de impressora vindos do site).
-function renderReceipt(order, { customerName, totemName, isCash = false } = {}, mode) {
+function renderReceipt(order, { customerName, totemName, isCash = false, logo = null } = {}, mode) {
   const textMode = mode === "text";
   const out = [];
   let centered = false;
@@ -136,11 +136,16 @@ function renderReceipt(order, { customerName, totemName, isCash = false } = {}, 
   raw(ESC, 0x40); // reinicia a impressora
 
   align(1);
-  bold(true);
-  size(2, 2);
-  line("DUBOB");
-  size(1, 1);
-  bold(false);
+  if (logo && !textMode) {
+    raw(...logo);
+    raw(LF);
+  } else {
+    bold(true);
+    size(2, 2);
+    line("DUBOB");
+    size(1, 1);
+    bold(false);
+  }
   line(isCash ? "Pedido - pagar no caixa" : "Comprovante do pedido");
   raw(LF);
 
@@ -226,6 +231,106 @@ export function buildTotemReceiptText(order, options = {}) {
   return renderReceipt(order, options, "text");
 }
 
+// Logo do Dubob no topo do cupom. O PNG é branco sobre rosa: na térmica, o
+// branco vira tinta preta e o rosa vira papel. Recorta o que é branco, reduz
+// para LOGO_WIDTH_DOTS pontos e monta o comando de imagem GS v 0.
+const LOGO_URL = "/LogoDuBob.png";
+const LOGO_WIDTH_DOTS = 320; // ~40 mm dos 72 mm
+const LOGO_TIMEOUT_MS = 4000;
+let logoPromise = null;
+
+const isLogoInk = (data, index) =>
+  data[index + 3] > 128 &&
+  Math.min(data[index], data[index + 1], data[index + 2]) > 170;
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("logo não carregou"));
+    image.src = url;
+  });
+}
+
+async function renderLogo() {
+  const image = await loadImage(LOGO_URL);
+  const source = document.createElement("canvas");
+  source.width = image.naturalWidth;
+  source.height = image.naturalHeight;
+  const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+  sourceCtx.drawImage(image, 0, 0);
+  const { data } = sourceCtx.getImageData(0, 0, source.width, source.height);
+
+  // Caixa só com a parte branca (a marca), sem o fundo rosa em volta.
+  let minX = source.width;
+  let minY = source.height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < source.height; y += 1) {
+    for (let x = 0; x < source.width; x += 1) {
+      if (isLogoInk(data, (y * source.width + x) * 4)) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) throw new Error("logo sem parte branca");
+
+  const cropWidth = maxX - minX + 1;
+  const cropHeight = maxY - minY + 1;
+  const width = LOGO_WIDTH_DOTS;
+  const height = Math.max(1, Math.round((cropHeight * width) / cropWidth));
+  const target = document.createElement("canvas");
+  target.width = width;
+  target.height = height;
+  const targetCtx = target.getContext("2d", { willReadFrequently: true });
+  targetCtx.imageSmoothingQuality = "high";
+  targetCtx.drawImage(source, minX, minY, cropWidth, cropHeight, 0, 0, width, height);
+  const pixels = targetCtx.getImageData(0, 0, width, height).data;
+
+  const bytesPerRow = Math.ceil(width / 8);
+  const raster = new Uint8Array(bytesPerRow * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (isLogoInk(pixels, (y * width + x) * 4)) {
+        raster[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
+      }
+    }
+  }
+  return { width, height, bytesPerRow, raster };
+}
+
+// Bytes ESC/POS da logo (ou null se não deu para montar: o cupom sai sem ela).
+export function loadReceiptLogo() {
+  if (typeof document === "undefined") return Promise.resolve(null);
+  if (!logoPromise) {
+    logoPromise = renderLogo()
+      .then(({ height, bytesPerRow, raster }) =>
+        Uint8Array.from([
+          GS, 0x76, 0x30, 0x00,
+          bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+          height & 0xff, (height >> 8) & 0xff,
+          ...raster,
+        ]),
+      )
+      .catch((error) => {
+        console.warn("Logo do cupom indisponível:", error?.message);
+        logoPromise = null; // tenta de novo no próximo cupom
+        return null;
+      });
+  }
+  const timeout = new Promise((resolve) => window.setTimeout(() => resolve(null), LOGO_TIMEOUT_MS));
+  return Promise.race([logoPromise, timeout]);
+}
+
+// Para a página de teste mostrar como a logo vai sair no papel.
+export async function receiptLogoPreview() {
+  const { width, height, bytesPerRow, raster } = await renderLogo();
+  return { width, height, isInk: (x, y) => Boolean(raster[y * bytesPerRow + (x >> 3)] & (0x80 >> (x & 7))) };
+}
+
 export function toBase64(bytes) {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -286,14 +391,20 @@ export function wasPrinted(orderId) {
 }
 
 // Manda o comprovante para a impressora. Resolve { ok, error }; nunca rejeita.
-export function printTotemReceipt(order, options = {}) {
+export async function printTotemReceipt(order, options = {}) {
   if (!hasTotemPrinter()) {
-    return Promise.resolve({ ok: false, error: "sem impressora neste aparelho" });
+    return { ok: false, error: "sem impressora neste aparelho" };
   }
+  // Marca antes de esperar a logo: a tela não manda o mesmo pedido duas vezes.
+  if (order?.id) markPrinted(order.id);
+  const logo = options.logo === undefined ? await loadReceiptLogo() : options.logo;
+  return sendReceipt(order, { ...options, logo });
+}
+
+function sendReceipt(order, options) {
   if (!hasDubobApp()) {
     try {
       const bytes = buildTotemReceipt(order, options);
-      if (order?.id) markPrinted(order.id);
       printWithRawBt(toBase64(bytes));
       return Promise.resolve({ ok: true, error: null });
     } catch (error) {
@@ -319,7 +430,6 @@ export function printTotemReceipt(order, options = {}) {
     window.addEventListener("dubob-print-result", onResult);
     try {
       const bytes = buildTotemReceipt(order, options);
-      if (order?.id) markPrinted(order.id);
       window.DubobPrinter.print(toBase64(bytes), jobId);
     } catch (error) {
       window.removeEventListener("dubob-print-result", onResult);

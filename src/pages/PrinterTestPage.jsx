@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   buildTotemReceipt,
   buildTotemReceiptText,
   printTotemReceipt,
   RAWBT_PACKAGE,
+  receiptLogoPreview,
   toBase64,
 } from "../lib/totemPrinter.js";
 
@@ -97,6 +98,51 @@ const METHODS = [
   },
 ];
 
+// Mostra a logo exatamente como vai para o papel (preto = tinta).
+function LogoPreview() {
+  const canvasRef = useRef(null);
+  const [status, setStatus] = useState("carregando");
+
+  useEffect(() => {
+    let cancelled = false;
+    receiptLogoPreview()
+      .then(({ width, height, isInk }) => {
+        const canvas = canvasRef.current;
+        if (cancelled || !canvas) return;
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        const image = ctx.createImageData(width, height);
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const value = isInk(x, y) ? 0 : 255;
+            const index = (y * width + x) * 4;
+            image.data[index] = value;
+            image.data[index + 1] = value;
+            image.data[index + 2] = value;
+            image.data[index + 3] = 255;
+          }
+        }
+        ctx.putImageData(image, 0, 0);
+        setStatus("ok");
+      })
+      .catch((error) => !cancelled && setStatus(`erro: ${error?.message ?? error}`));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="mt-6 rounded-xl border border-border-soft p-4 text-center">
+      <p className="text-sm font-bold text-text-muted">Logo no cupom (prévia do papel)</p>
+      <div className="mx-auto mt-3 w-fit bg-white p-3 shadow-inner ring-1 ring-border-soft">
+        <canvas ref={canvasRef} className="block max-w-full" />
+      </div>
+      {status !== "ok" && <p className="mt-2 text-sm text-text-muted">{status}</p>}
+    </div>
+  );
+}
+
 function readUsbDevices() {
   try {
     return JSON.parse(window.DubobPrinter?.describeUsb?.() ?? "null");
@@ -187,6 +233,8 @@ export default function PrinterTestPage() {
           {info && row("fully.startApplication", info.startApplication)}
           {row("App Dubob (window.DubobPrinter)", hasApp)}
         </ul>
+
+        <LogoPreview />
 
         {hasApp && (
           <div className="mt-6 rounded-xl border border-border-soft p-4">
