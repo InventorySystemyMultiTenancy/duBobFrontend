@@ -49,6 +49,16 @@ const ADMIN_GROUPS = [
     icon: "🍇",
     sections: [
       {
+        id: "acai_opcoes",
+        label: "Opções do açaí",
+        item: "opção",
+        kind: "list",
+        fixed: true,
+        where:
+          "Primeira tela do açaí: os cartões \"Açaí com 4 complementos\", \"Açaí sugestão\" e \"Açaí puro\". Em Editar, troque a foto, o título e o texto de cada um. O preço \"a partir de\" vem sozinho dos tamanhos. O \"Açaí sugestão\" só aparece quando houver pelo menos um copo pronto ativo.",
+        category: "adicionais opcao acai",
+      },
+      {
         id: "acai_copo",
         label: "Copo e tamanhos",
         item: "copo",
@@ -362,6 +372,7 @@ function isConfigCategory(category) {
 function sectionIdOfProduct(product) {
   const category = normalizeText(product.category);
   if (ACAI_BASE_IDS.has(product.id)) return "acai_copo";
+  if (category.includes("opcao acai")) return "acai_opcoes";
   if (MILKSHAKE_BASE_IDS.has(product.id)) return "milkshake_linhas";
   if (category.includes("acai pronto")) return "acai_prontos";
   if (category.includes("sabor milkshake tradicional")) return "milkshake_tradicional";

@@ -170,9 +170,9 @@ const MILKSHAKE_LINES = [
 ];
 
 const ACAI_SIZES = [
-  { id: "PEQUENA", label: "P", ml: "300 ml", price: 18 },
-  { id: "MEDIA", label: "M", ml: "400 ml", price: 20 },
-  { id: "GRANDE", label: "G", ml: "500 ml", price: 25 },
+  { id: "PEQUENA", label: "P", ml: "300 ml", price: 21 },
+  { id: "MEDIA", label: "M", ml: "400 ml", price: 28 },
+  { id: "GRANDE", label: "G", ml: "500 ml", price: 35 },
   { id: "FAMILIA", label: "MG", ml: "700 ml", price: 35 },
 ];
 
@@ -210,6 +210,7 @@ const CONFIG_CATEGORY_KEYWORDS = [
   "complemento acai",
   "complementos acai",
   "adicionais acai",
+  "opcao acai",
   "complemento milkshake",
 ];
 
@@ -309,6 +310,20 @@ function buildAcaiOptions(products) {
   return {
     baseImage: uploadedImage(acaiBase),
     puroImage: uploadedImage(acaiPuro),
+    // Cards da primeira tela (admin › Açaí › Opções do açaí): foto, título e texto
+    modeCards: Object.fromEntries(
+      ["completo", "sugestao", "puro"].map((mode) => {
+        const card = products.find((item) => item.id === `db_acai_opcao_${mode}`);
+        return [
+          mode,
+          {
+            title: card?.name?.trim() || "",
+            detail: card?.description?.trim() || "",
+            image: uploadedImage(card),
+          },
+        ];
+      }),
+    ),
     sizes: withoutHiddenAcaiSizes(
       acaiBase?.sizes?.length
         ? acaiBase.sizes.map((size, index) =>
@@ -931,23 +946,32 @@ function GuidedMenu({
   const acaiModeOptions = [
     {
       id: "completo",
-      title: "Açaí com 4 complementos",
-      detail: "Escolha o tamanho, o sabor e 4 complementos inclusos.",
-      image: acaiOptions.baseImage || acai1,
+      title: acaiOptions.modeCards.completo.title || "Açaí com 4 complementos",
+      detail:
+        acaiOptions.modeCards.completo.detail ||
+        "Escolha o tamanho, o sabor e 4 complementos inclusos.",
+      image: acaiOptions.modeCards.completo.image || acaiOptions.baseImage || acai1,
       fromPrice: minPrice(acaiOptions.sizes),
     },
     acaiOptions.readyCups.length > 0 && {
       id: "sugestao",
-      title: "Açaí sugestão",
-      detail: "Escolha o tamanho e uma sugestão já montada pela casa.",
-      image: acaiOptions.readyCups.find((cup) => cup.imageUrl)?.imageUrl || acai1,
+      title: acaiOptions.modeCards.sugestao.title || "Açaí sugestão",
+      detail:
+        acaiOptions.modeCards.sugestao.detail ||
+        "Escolha o tamanho e uma sugestão já montada pela casa.",
+      image:
+        acaiOptions.modeCards.sugestao.image ||
+        acaiOptions.readyCups.find((cup) => cup.imageUrl)?.imageUrl ||
+        acai1,
       fromPrice: minPrice(acaiOptions.readyCups.flatMap((cup) => cup.sizes)),
     },
     acaiOptions.puroSizes.length > 0 && {
       id: "puro",
-      title: "Açaí puro",
-      detail: `Escolha o tamanho e os complementos (+ ${fmt(ACAI_PURO_COMPLEMENT_PRICE)} cada).`,
-      image: acaiOptions.puroImage || acai1,
+      title: acaiOptions.modeCards.puro.title || "Açaí puro",
+      detail:
+        acaiOptions.modeCards.puro.detail ||
+        `Escolha o tamanho e os complementos (+ ${fmt(ACAI_PURO_COMPLEMENT_PRICE)} cada).`,
+      image: acaiOptions.modeCards.puro.image || acaiOptions.puroImage || acai1,
       fromPrice: minPrice(acaiOptions.puroSizes),
     },
   ].filter(Boolean);
