@@ -15,3 +15,17 @@ export async function verifyExitPin(kind, pin) {
     };
   }
 }
+
+// Página /teste-impressora: só abre depois do PIN do totem. Vale por alguns
+// minutos nesta aba (sessionStorage), para não pedir de novo a cada recarga.
+const PRINTER_TEST_KEY = "pc_printer_test_unlocked_at";
+const PRINTER_TEST_VALID_MS = 15 * 60 * 1000;
+
+export function markPrinterTestUnlocked() {
+  sessionStorage.setItem(PRINTER_TEST_KEY, String(Date.now()));
+}
+
+export function isPrinterTestUnlocked() {
+  const unlockedAt = Number(sessionStorage.getItem(PRINTER_TEST_KEY));
+  return Boolean(unlockedAt) && Date.now() - unlockedAt < PRINTER_TEST_VALID_MS;
+}

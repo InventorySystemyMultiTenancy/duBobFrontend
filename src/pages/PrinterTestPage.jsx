@@ -7,6 +7,11 @@ import {
   receiptLogoPreview,
   toBase64,
 } from "../lib/totemPrinter.js";
+import {
+  isPrinterTestUnlocked,
+  markPrinterTestUnlocked,
+  verifyExitPin,
+} from "../lib/exitPin.js";
 
 // Tela de teste da impressora do totem: abra /teste-impressora no Fully Kiosk.
 // Mostra o que o site enxerga e testa cada forma de chamar o RawBT.
@@ -174,7 +179,66 @@ function readUsbDevices() {
   }
 }
 
+// Pede o PIN do totem antes de mostrar a página (quem abre o endereço direto).
+function PinGate({ onUnlock }) {
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setChecking(true);
+    const result = await verifyExitPin("totem", pin.replace(/\D/g, ""));
+    setChecking(false);
+    if (!result.ok) {
+      setError(result.message);
+      setPin("");
+      return;
+    }
+    markPrinterTestUnlocked();
+    onUnlock();
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-accent px-6 text-primary">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-card"
+      >
+        <h1 className="text-2xl font-black">Teste da impressora</h1>
+        <p className="mt-2 text-text-muted">Digite o PIN do totem.</p>
+        <input
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          autoFocus
+          value={pin}
+          onChange={(event) => setPin(event.target.value)}
+          className="mt-4 w-full rounded-xl border-2 border-border-soft px-4 py-3 text-center text-2xl tracking-widest"
+          aria-label="PIN do totem"
+        />
+        {error && (
+          <p className="mt-2 text-sm font-bold text-red-600">{error}</p>
+        )}
+        <button
+          type="submit"
+          disabled={checking || !pin}
+          className="mt-4 w-full rounded-xl bg-secondary px-5 py-4 text-lg font-black text-white disabled:opacity-50"
+        >
+          {checking ? "Conferindo..." : "Entrar"}
+        </button>
+      </form>
+    </main>
+  );
+}
+
 export default function PrinterTestPage() {
+  const [unlocked, setUnlocked] = useState(isPrinterTestUnlocked);
+  if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
+  return <PrinterTestContent />;
+}
+
+function PrinterTestContent() {
   const [info] = useState(fullyInfo);
   const hasApp = typeof window.DubobPrinter?.print === "function";
   const [usbDevices, setUsbDevices] = useState(readUsbDevices);

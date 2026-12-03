@@ -13,7 +13,7 @@ import {
   TOTEM_PAYMENT_PENDING_EVENT,
   TOTEM_SLUG_KEY,
 } from "../lib/totemMode.js";
-import { verifyExitPin } from "../lib/exitPin.js";
+import { markPrinterTestUnlocked, verifyExitPin } from "../lib/exitPin.js";
 const IDLE_TIME_MS = 60_000;
 const WARNING_TIME = 15;
 const EXIT_HOLD_MS = 10_000;
@@ -321,6 +321,7 @@ function TotemIdleGuard() {
   const openPrinterTest = async () => {
     if (!(await checkExitPin())) return;
     closeExitPassword();
+    markPrinterTestUnlocked();
     navigate("/teste-impressora");
   };
 
