@@ -98,15 +98,37 @@ function paymentLabel(order, isCash) {
   return "Cartão na maquininha - PAGO";
 }
 
-export function buildTotemReceipt(order, { customerName, totemName, isCash = false } = {}) {
+// Monta o cupom. "escpos": bytes com comandos da impressora (negrito, letra
+// grande, corte). "text": o mesmo cupom em texto puro, centralizado com espaços
+// (para o RawBT grátis, que não aceita comandos de impressora vindos do site).
+function renderReceipt(order, { customerName, totemName, isCash = false } = {}, mode) {
+  const textMode = mode === "text";
   const out = [];
-  const raw = (...bytes) => out.push(...bytes);
-  const text = (value) => out.push(...encodeCp1252(value));
+  let centered = false;
+  const raw = (...bytes) => {
+    if (textMode) {
+      bytes.forEach((byte) => byte === LF && out.push("\n"));
+    } else {
+      out.push(...bytes);
+    }
+  };
+  const text = (value) => {
+    if (textMode) {
+      const content = String(value ?? "");
+      const pad = centered ? Math.max(0, Math.floor((COLUMNS - content.length) / 2)) : 0;
+      out.push(" ".repeat(pad) + content);
+    } else {
+      out.push(...encodeCp1252(value));
+    }
+  };
   const line = (value = "") => {
     text(value);
     raw(LF);
   };
-  const align = (mode) => raw(ESC, 0x61, mode); // 0 esquerda, 1 centro
+  const align = (alignMode) => {
+    centered = alignMode === 1;
+    raw(ESC, 0x61, alignMode); // 0 esquerda, 1 centro
+  };
   const bold = (on) => raw(ESC, 0x45, on ? 1 : 0);
   const size = (w, h) => raw(GS, 0x21, ((w - 1) << 4) | (h - 1));
   const divider = () => line("-".repeat(COLUMNS));
@@ -186,10 +208,22 @@ export function buildTotemReceipt(order, { customerName, totemName, isCash = fal
   }
   line("Documento sem valor fiscal");
 
+  if (textMode) {
+    raw(LF, LF, LF, LF); // espaço para passar da lâmina
+    return out.join("");
+  }
   raw(ESC, 0x64, 4); // avança 4 linhas para passar da lâmina
   raw(GS, 0x56, 0x42, 0x00); // corte parcial
 
   return Uint8Array.from(out);
+}
+
+export function buildTotemReceipt(order, options = {}) {
+  return renderReceipt(order, options, "escpos");
+}
+
+export function buildTotemReceiptText(order, options = {}) {
+  return renderReceipt(order, options, "text");
 }
 
 export function toBase64(bytes) {

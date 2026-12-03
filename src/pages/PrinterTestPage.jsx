@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   buildTotemReceipt,
+  buildTotemReceiptText,
   RAWBT_PACKAGE,
   toBase64,
 } from "../lib/totemPrinter.js";
@@ -42,11 +43,17 @@ function fullyInfo() {
   };
 }
 
+const SAMPLE_OPTIONS = { customerName: "Teste", totemName: "Teste da impressora" };
+
 function receiptBase64() {
-  return toBase64(
-    buildTotemReceipt(sampleOrder(), { customerName: "Teste", totemName: "Teste da impressora" }),
-  );
+  return toBase64(buildTotemReceipt(sampleOrder(), SAMPLE_OPTIONS));
 }
+
+function receiptText() {
+  return buildTotemReceiptText(sampleOrder(), SAMPLE_OPTIONS);
+}
+
+const RAWBT_INTENT_END = `#Intent;scheme=rawbt;package=${RAWBT_PACKAGE};end;`;
 
 const METHODS = [
   {
@@ -68,6 +75,24 @@ const METHODS = [
     run: (b64) => {
       window.location.href = `intent:base64,${b64}#Intent;scheme=rawbt;package=${RAWBT_PACKAGE};end;`;
     },
+  },
+  // Texto simples: o RawBT grátis aceita (comandos de impressora são pagos).
+  {
+    id: "text-intent",
+    label: "4. Texto simples (intent)",
+    run: () =>
+      window.fully.startIntent(`intent:${encodeURIComponent(receiptText())}${RAWBT_INTENT_END}`),
+  },
+  {
+    id: "text-scheme",
+    label: "5. Texto simples (rawbt:)",
+    run: () => window.fully.startIntent(`rawbt:${encodeURIComponent(receiptText())}`),
+  },
+  {
+    id: "intent-encoded",
+    label: "6. Comandos ESC/POS (base64 codificado)",
+    run: (b64) =>
+      window.fully.startIntent(`intent:base64,${encodeURIComponent(b64)}${RAWBT_INTENT_END}`),
   },
 ];
 
