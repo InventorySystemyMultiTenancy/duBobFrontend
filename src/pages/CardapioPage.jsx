@@ -303,7 +303,12 @@ function buildAcaiOptions(products) {
   const acaiPuro = products.find(
     (item) => item.id === ACAI_PURO_PRODUCT_ID && item.isActive !== false,
   );
+  // Foto enviada no admin (Copo e tamanhos); sem ela, a foto padrão do açaí
+  const uploadedImage = (product) =>
+    /^https?:\/\//.test(product?.imageUrl ?? "") ? product.imageUrl : "";
   return {
+    baseImage: uploadedImage(acaiBase),
+    puroImage: uploadedImage(acaiPuro),
     sizes: withoutHiddenAcaiSizes(
       acaiBase?.sizes?.length
         ? acaiBase.sizes.map((size, index) =>
@@ -928,7 +933,7 @@ function GuidedMenu({
       id: "completo",
       title: "Açaí com 4 complementos",
       detail: "Escolha o tamanho, o sabor e 4 complementos inclusos.",
-      image: acai1,
+      image: acaiOptions.baseImage || acai1,
       fromPrice: minPrice(acaiOptions.sizes),
     },
     acaiOptions.readyCups.length > 0 && {
@@ -942,7 +947,7 @@ function GuidedMenu({
       id: "puro",
       title: "Açaí puro",
       detail: `Escolha o tamanho e os complementos (+ ${fmt(ACAI_PURO_COMPLEMENT_PRICE)} cada).`,
-      image: acai1,
+      image: acaiOptions.puroImage || acai1,
       fromPrice: minPrice(acaiOptions.puroSizes),
     },
   ].filter(Boolean);
