@@ -22,7 +22,8 @@ const sampleOrder = () => ({
       quantity: 1,
       totalPrice: 21,
       product: { name: "Açaí teste da impressora" },
-      notes: "Tamanho: M 400 ml | Complementos: Granola, Leite em pó | Obs: teste",
+      notes:
+        "Tamanho: M 400 ml | Complementos: Granola, Leite em pó | Obs: teste",
     },
   ],
 });
@@ -45,7 +46,10 @@ function fullyInfo() {
   };
 }
 
-const SAMPLE_OPTIONS = { customerName: "Teste", totemName: "Teste da impressora" };
+const SAMPLE_OPTIONS = {
+  customerName: "Teste",
+  totemName: "Teste da impressora",
+};
 
 function receiptBase64() {
   return toBase64(buildTotemReceipt(sampleOrder(), SAMPLE_OPTIONS));
@@ -83,18 +87,23 @@ const METHODS = [
     id: "text-intent",
     label: "4. Texto simples (intent)",
     run: () =>
-      window.fully.startIntent(`intent:${encodeURIComponent(receiptText())}${RAWBT_INTENT_END}`),
+      window.fully.startIntent(
+        `intent:${encodeURIComponent(receiptText())}${RAWBT_INTENT_END}`,
+      ),
   },
   {
     id: "text-scheme",
     label: "5. Texto simples (rawbt:)",
-    run: () => window.fully.startIntent(`rawbt:${encodeURIComponent(receiptText())}`),
+    run: () =>
+      window.fully.startIntent(`rawbt:${encodeURIComponent(receiptText())}`),
   },
   {
     id: "intent-encoded",
     label: "6. Comandos ESC/POS (base64 codificado)",
     run: (b64) =>
-      window.fully.startIntent(`intent:base64,${encodeURIComponent(b64)}${RAWBT_INTENT_END}`),
+      window.fully.startIntent(
+        `intent:base64,${encodeURIComponent(b64)}${RAWBT_INTENT_END}`,
+      ),
   },
 ];
 
@@ -126,7 +135,9 @@ function LogoPreview() {
         ctx.putImageData(image, 0, 0);
         setStatus("ok");
       })
-      .catch((error) => !cancelled && setStatus(`erro: ${error?.message ?? error}`));
+      .catch(
+        (error) => !cancelled && setStatus(`erro: ${error?.message ?? error}`),
+      );
     return () => {
       cancelled = true;
     };
@@ -134,13 +145,25 @@ function LogoPreview() {
 
   return (
     <div className="mt-6 rounded-xl border border-border-soft p-4 text-center">
-      <p className="text-sm font-bold text-text-muted">Logo no cupom (prévia do papel)</p>
+      <p className="text-sm font-bold text-text-muted">
+        Logo no cupom (prévia do papel)
+      </p>
       <div className="mx-auto mt-3 w-fit bg-white p-3 shadow-inner ring-1 ring-border-soft">
         <canvas ref={canvasRef} className="block max-w-full" />
       </div>
-      {status !== "ok" && <p className="mt-2 text-sm text-text-muted">{status}</p>}
+      {status !== "ok" && (
+        <p className="mt-2 text-sm text-text-muted">{status}</p>
+      )}
     </div>
   );
+}
+
+function readAppVersion() {
+  try {
+    return JSON.parse(window.DubobUpdater?.appVersion?.() ?? "null");
+  } catch {
+    return null;
+  }
 }
 
 function readUsbDevices() {
@@ -155,9 +178,33 @@ export default function PrinterTestPage() {
   const [info] = useState(fullyInfo);
   const hasApp = typeof window.DubobPrinter?.print === "function";
   const [usbDevices, setUsbDevices] = useState(readUsbDevices);
+  const [appVersion] = useState(readAppVersion);
+  const hasUpdater = typeof window.DubobUpdater?.checkNow === "function";
   const [log, setLog] = useState([]);
   const add = (text) =>
-    setLog((current) => [`${new Date().toLocaleTimeString("pt-BR")} — ${text}`, ...current]);
+    setLog((current) => [
+      `${new Date().toLocaleTimeString("pt-BR")} — ${text}`,
+      ...current,
+    ]);
+
+  useEffect(() => {
+    const onStatus = (event) => {
+      const message = event.detail?.message;
+      if (message) {
+        setLog((current) => [
+          `${new Date().toLocaleTimeString("pt-BR")} — Atualização: ${message}`,
+          ...current,
+        ]);
+      }
+    };
+    window.addEventListener("dubob-update-status", onStatus);
+    return () => window.removeEventListener("dubob-update-status", onStatus);
+  }, []);
+
+  const checkUpdate = () => {
+    add("Atualização: procurando versão nova...");
+    window.DubobUpdater.checkNow();
+  };
 
   const run = (method) => {
     try {
@@ -170,7 +217,10 @@ export default function PrinterTestPage() {
 
   const appPrint = async () => {
     add("App Dubob: enviando cupom de teste...");
-    const { ok, error } = await printTotemReceipt(sampleOrder(), SAMPLE_OPTIONS);
+    const { ok, error } = await printTotemReceipt(
+      sampleOrder(),
+      SAMPLE_OPTIONS,
+    );
     add(ok ? "App Dubob: impresso." : `App Dubob: ERRO ${error}`);
     setUsbDevices(readUsbDevices());
   };
@@ -191,7 +241,9 @@ export default function PrinterTestPage() {
   const appPermission = () => {
     try {
       window.DubobPrinter.requestPermission?.();
-      add("App Dubob: permissão USB pedida. Aceite na tela e marque 'usar por padrão'.");
+      add(
+        "App Dubob: permissão USB pedida. Aceite na tela e marque 'usar por padrão'.",
+      );
     } catch (error) {
       add(`App Dubob: ERRO ${error?.message ?? error}`);
     }
@@ -210,7 +262,11 @@ export default function PrinterTestPage() {
   const row = (label, ok, detail) => (
     <li className="flex justify-between gap-4 border-b border-border-soft py-2">
       <span>{label}</span>
-      <span className={ok ? "font-black text-emerald-700" : "font-black text-red-600"}>
+      <span
+        className={
+          ok ? "font-black text-emerald-700" : "font-black text-red-600"
+        }
+      >
         {detail ?? (ok ? "OK" : "NÃO")}
       </span>
     </li>
@@ -221,8 +277,8 @@ export default function PrinterTestPage() {
       <section className="mx-auto max-w-2xl rounded-2xl bg-white p-6 shadow-card">
         <h1 className="text-3xl font-black">Teste da impressora</h1>
         <p className="mt-2 text-text-muted">
-          Abra esta página no Fully Kiosk do totem. O RawBT precisa estar instalado e com a
-          impressora USB escolhida.
+          Abra esta página no Fully Kiosk do totem. O RawBT precisa estar
+          instalado e com a impressora USB escolhida.
         </p>
 
         <ul className="mt-6 text-lg">
@@ -232,6 +288,14 @@ export default function PrinterTestPage() {
           {info && row("fully.startIntent", info.startIntent)}
           {info && row("fully.startApplication", info.startApplication)}
           {row("App Dubob (window.DubobPrinter)", hasApp)}
+          {hasApp &&
+            row(
+              "Versão do app",
+              Boolean(appVersion),
+              appVersion
+                ? `${appVersion.versionName} (${appVersion.versionCode})`
+                : "1.0 (sem atualização automática)",
+            )}
         </ul>
 
         <LogoPreview />
@@ -243,14 +307,23 @@ export default function PrinterTestPage() {
               Aparelhos na USB (a impressora escolhida aparece marcada):
             </p>
             <ul className="mt-2 space-y-2 font-mono text-sm">
-              {(usbDevices ?? []).length === 0 && <li>Nenhum aparelho USB encontrado.</li>}
+              {(usbDevices ?? []).length === 0 && (
+                <li>Nenhum aparelho USB encontrado.</li>
+              )}
               {(usbDevices ?? []).map((device) => (
                 <li
                   key={device.name}
-                  className={device.chosen ? "rounded bg-emerald-50 p-2" : "rounded bg-accent/60 p-2"}
+                  className={
+                    device.chosen
+                      ? "rounded bg-emerald-50 p-2"
+                      : "rounded bg-accent/60 p-2"
+                  }
                 >
-                  {device.chosen ? "★ " : ""}usb_{device.vendorId}_{device.productId} · classes{" "}
-                  {device.interfaces.map((item) => `${item.class}${item.bulkOut ? "↑" : ""}`).join(", ")}{" "}
+                  {device.chosen ? "★ " : ""}usb_{device.vendorId}_
+                  {device.productId} · classes{" "}
+                  {device.interfaces
+                    .map((item) => `${item.class}${item.bulkOut ? "↑" : ""}`)
+                    .join(", ")}{" "}
                   · permissão {device.permission ? "SIM" : "NÃO"}
                   {!device.chosen &&
                     typeof window.DubobPrinter?.selectPrinter === "function" &&
@@ -274,6 +347,15 @@ export default function PrinterTestPage() {
               >
                 Pedir permissão da impressora USB
               </button>
+              {hasUpdater && (
+                <button
+                  type="button"
+                  onClick={checkUpdate}
+                  className="rounded-xl border-2 border-secondary px-5 py-4 text-lg font-black text-secondary"
+                >
+                  Procurar atualização do app
+                </button>
+              )}
               <button
                 type="button"
                 onClick={appPrint}
@@ -287,8 +369,9 @@ export default function PrinterTestPage() {
 
         {!info && !hasApp && (
           <p className="mt-4 rounded-xl bg-red-50 p-4 font-bold text-red-700">
-            O site não está vendo o Fully. No Fully: Settings → Advanced Web Settings → ligue
-            “Enable JavaScript Interface” (precisa do Fully PLUS) e recarregue esta página.
+            O site não está vendo o Fully. No Fully: Settings → Advanced Web
+            Settings → ligue “Enable JavaScript Interface” (precisa do Fully
+            PLUS) e recarregue esta página.
           </p>
         )}
 

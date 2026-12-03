@@ -5,6 +5,11 @@
       "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" },
       "continue": true
     },
+    {
+      "src": "/totem-app/version.json",
+      "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" },
+      "continue": true
+    },
     { "handle": "filesystem" },
     { "src": "/sair-totem", "dest": "/escape-totem.html" },
     { "src": "/normal", "dest": "/escape-totem.html" },
