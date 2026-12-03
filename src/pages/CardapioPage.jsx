@@ -36,10 +36,10 @@ const MILKSHAKE_LINES = [
     title: "Tradicional",
     productId: "db_milkshake_tradicional",
     sizes: [
-      { id: "PEQUENA", label: "P", ml: "300 ml", price: 10 },
-      { id: "MEDIA", label: "M", ml: "400 ml", price: 13 },
-      { id: "GRANDE", label: "G", ml: "500 ml", price: 21 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 22 },
+      { id: "PEQUENA", label: "P", ml: "300 ml", price: 11 },
+      { id: "MEDIA", label: "M", ml: "400 ml", price: 15 },
+      { id: "GRANDE", label: "G", ml: "500 ml", price: 18 },
+      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 25 },
     ],
     flavors: [
       "Abacaxi",
@@ -105,10 +105,10 @@ const MILKSHAKE_LINES = [
     title: "Especial",
     productId: "db_milkshake_especial",
     sizes: [
-      { id: "PEQUENA", label: "P", ml: "300 ml", price: 13 },
-      { id: "MEDIA", label: "M", ml: "400 ml", price: 17 },
-      { id: "GRANDE", label: "G", ml: "500 ml", price: 21 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 27 },
+      { id: "PEQUENA", label: "P", ml: "300 ml", price: 15 },
+      { id: "MEDIA", label: "M", ml: "400 ml", price: 20 },
+      { id: "GRANDE", label: "G", ml: "500 ml", price: 25 },
+      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 32 },
     ],
     flavors: [
       "Bis Branco",
@@ -160,10 +160,10 @@ const MILKSHAKE_LINES = [
     title: "Premium",
     productId: "db_milkshake_premium",
     sizes: [
-      { id: "PEQUENA", label: "P", ml: "300 ml", price: 16 },
-      { id: "MEDIA", label: "M", ml: "400 ml", price: 20 },
-      { id: "GRANDE", label: "G", ml: "500 ml", price: 25 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 30 },
+      { id: "PEQUENA", label: "P", ml: "300 ml", price: 20 },
+      { id: "MEDIA", label: "M", ml: "400 ml", price: 25 },
+      { id: "GRANDE", label: "G", ml: "500 ml", price: 32 },
+      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 40 },
     ],
     flavors: ["Ferrero Rocher", "Kinder Bueno", "Nutella", "Kinder Ovo", "Kit Kat"],
   },
@@ -175,6 +175,11 @@ const ACAI_SIZES = [
   { id: "GRANDE", label: "G", ml: "500 ml", price: 25 },
   { id: "FAMILIA", label: "MG", ml: "700 ml", price: 35 },
 ];
+
+// Açaí não tem mais o tamanho MG (FAMILIA): fica fora mesmo se estiver cadastrado
+const ACAI_HIDDEN_SIZES = new Set(["FAMILIA"]);
+const withoutHiddenAcaiSizes = (sizes) =>
+  sizes.filter((size) => !ACAI_HIDDEN_SIZES.has(size.id));
 
 const ACAI_FLAVORS = ["Tradicional", "Chocolate", "Trufa Branca", "Iogurte Grego"];
 
@@ -280,16 +285,40 @@ function buildMilkshakeLines(products) {
 
 const ACAI_READY_CATEGORY = "acai pronto";
 
+// Açaí puro: copo sem sabor e sem complementos inclusos (produto próprio no admin)
+const ACAI_PURO_PRODUCT_ID = "db_acai_puro";
+// Cada complemento que no outro açaí é incluso custa isto no açaí puro.
+// O backend cobra pelo adicional "db_addon_acai_complemento_puro" (mesmo valor).
+const ACAI_PURO_COMPLEMENT_PRICE = 2.5;
+
+const minPrice = (sizes = []) => {
+  const prices = sizes.map((size) => Number(size.price)).filter((price) => price > 0);
+  return prices.length ? Math.min(...prices) : null;
+};
+
 function buildAcaiOptions(products) {
   const acaiBase =
     products.find((item) => item.id === "db_acai_copo") ??
     products.find((item) => item.id === "db_acai_tradicional");
+  const acaiPuro = products.find(
+    (item) => item.id === ACAI_PURO_PRODUCT_ID && item.isActive !== false,
+  );
   return {
-    sizes: acaiBase?.sizes?.length
-      ? acaiBase.sizes.map((size, index) =>
-          sizeDisplayParts(size, ACAI_SIZES[index] ?? {}),
+    sizes: withoutHiddenAcaiSizes(
+      acaiBase?.sizes?.length
+        ? acaiBase.sizes.map((size, index) =>
+            sizeDisplayParts(size, ACAI_SIZES[index] ?? {}),
+          )
+        : ACAI_SIZES,
+    ),
+    // Sem o produto "Acai Puro" ativo, a opção não aparece
+    puroSizes: acaiPuro?.sizes?.length
+      ? withoutHiddenAcaiSizes(
+          acaiPuro.sizes
+            .map((size, index) => sizeDisplayParts(size, ACAI_SIZES[index] ?? {}))
+            .filter((size) => size.price > 0),
         )
-      : ACAI_SIZES,
+      : [],
     // Tradicional sempre primeiro; os outros na ordem do cadastro
     flavors: productOptionsByCategory(products, "sabor acai", ACAI_FLAVORS).sort(
       (a, b) =>
@@ -308,7 +337,7 @@ function buildAcaiOptions(products) {
     premiumComplements: paidComplementOptions(products, ACAI_PREMIUM_CATEGORY),
     suggestionComplements: paidComplementOptions(products, ACAI_SUGGESTION_CATEGORY),
     // Copos prontos da casa (admin › Açaí › Copos prontos): oferecidos depois
-    // do tamanho, junto com o "Monte o seu"
+    // do tamanho, na opção "Açaí sugestão"
     readyCups: products
       .filter(
         (product) =>
@@ -321,10 +350,13 @@ function buildAcaiOptions(products) {
         name: product.name,
         description: product.description ?? "",
         imageUrl: product.imageUrl ?? "",
-        sizes: product.sizes
-          .map((size, index) => sizeDisplayParts(size, ACAI_SIZES[index] ?? {}))
-          .filter((size) => size.price > 0),
-      })),
+        sizes: withoutHiddenAcaiSizes(
+          product.sizes
+            .map((size, index) => sizeDisplayParts(size, ACAI_SIZES[index] ?? {}))
+            .filter((size) => size.price > 0),
+        ),
+      }))
+      .filter((cup) => cup.sizes.length > 0),
   };
 }
 
@@ -409,7 +441,8 @@ export function MenuBuilder({ afterAdd, hideSummary = false }) {
   };
   const acaiOptions = buildAcaiOptions(products);
 
-  const handleAcaiAdd = ({ size, flavor, complements, premium = [] }) => {
+  const handleAcaiAdd = ({ mode, size, flavor, complements, premium = [] }) => {
+    if (mode === "puro") return handleAcaiPuroAdd({ size, complements, premium });
     const product =
       products.find((p) => p.id === "db_acai_copo") ||
       products.find((p) => p.id === "db_acai_tradicional") ||
@@ -457,6 +490,54 @@ export function MenuBuilder({ afterAdd, hideSummary = false }) {
         productId: product.id,
         size: size.id,
         addonIds: extraAddon.map((addon) => addon.id),
+      },
+    });
+    (afterAdd ?? openCart)();
+    return key;
+  };
+
+  // Açaí puro: sem sabor; cada complemento (antes incluso) é um adicional de
+  // R$ 2,50 e os premium/sugestão continuam com o próprio preço.
+  const handleAcaiPuroAdd = ({ size, complements, premium }) => {
+    const product = products.find((p) => p.id === ACAI_PURO_PRODUCT_ID);
+    if (!product?.id) return;
+
+    const complementNames = complements.map((item) => item.name);
+    const observation = [
+      "Açaí puro",
+      `Tamanho: ${size.label} ${size.ml}`,
+      `Complementos: ${complementNames.join(", ") || "nenhum"}`,
+    ].join(" | ");
+    const addons = [
+      ...complements.map((item) => ({
+        id: item.id,
+        nome: item.name,
+        price: ACAI_PURO_COMPLEMENT_PRICE,
+      })),
+      ...premium.map((item) => ({ id: item.id, nome: item.name, price: item.price })),
+    ];
+    const key = [
+      product.id,
+      "puro",
+      size.id,
+      complementNames.join("."),
+      premium.map((item) => item.name).join("."),
+    ].join("|");
+
+    addItem({
+      key,
+      id: product.id,
+      nome: `Acai Puro ${size.label} (${size.ml})`,
+      price: size.price,
+      addons,
+      removals: [],
+      observation,
+      quantity: 1,
+      size: size.id,
+      payload: {
+        productId: product.id,
+        size: size.id,
+        addonIds: addons.map((addon) => addon.id),
       },
     });
     (afterAdd ?? openCart)();
@@ -587,16 +668,32 @@ const PRODUCT_STEPS = {
     { id: "sabor", label: "Sabor", title: "Escolha o sabor" },
   ],
   acai: [
+    { id: "tipo", label: "Opção", title: "Escolha o seu açaí" },
     { id: "tamanho", label: "Tamanho", title: "Escolha o tamanho do copo" },
     { id: "sabor", label: "Sabor", title: "Escolha o sabor do açaí" },
     { id: "complementos", label: "Complementos", title: "Escolha os complementos" },
   ],
 };
 
-// Com copos prontos cadastrados: depois do tamanho, sugestão da casa ou "Monte o seu"
+// Açaí: primeiro escolhe a opção; cada opção tem os próprios passos
+const READY_STEP = { id: "prontos", label: "Sugestão", title: "Escolha a sugestão da casa" };
+const ACAI_MODE_STEPS = {
+  completo: ["tipo", "tamanho", "sabor", "complementos"],
+  sugestao: ["tipo", "tamanho", "prontos"],
+  puro: ["tipo", "tamanho", "complementos"],
+};
+const ACAI_MODE_LABELS = {
+  completo: "Açaí com 4 complementos",
+  sugestao: "Açaí sugestão",
+  puro: "Açaí puro",
+};
+const acaiStepsFor = (mode) =>
+  (ACAI_MODE_STEPS[mode] ?? ACAI_MODE_STEPS.completo).map(
+    (id) => PRODUCT_STEPS.acai.find((item) => item.id === id) ?? READY_STEP,
+  );
+
 // Com ofertas do dia ativas, o milk shake começa nelas
 const OFFER_STEP = { id: "ofertas", label: "Ofertas", title: "Ofertas do dia" };
-const READY_STEP = { id: "prontos", label: "Sugestão ou monte", title: "Sugestão da casa ou monte o seu" };
 
 function GuidedMenu({
   hideSummary = false,
@@ -616,9 +713,10 @@ function GuidedMenu({
     ? searchParams.get("tipo")
     : null;
   const [productType, setProductType] = useState(initialType);
+  const [acaiMode, setAcaiMode] = useState(null);
   const stepsFor = (type) =>
-    type === "acai" && acaiOptions.readyCups.length
-      ? [PRODUCT_STEPS.acai[0], READY_STEP, ...PRODUCT_STEPS.acai.slice(1)]
+    type === "acai"
+      ? acaiStepsFor(acaiMode)
       : type === "milkshake" && milkshakeOffers.length
         ? [OFFER_STEP, ...PRODUCT_STEPS.milkshake]
         : PRODUCT_STEPS[type] ?? [];
@@ -663,7 +761,8 @@ function GuidedMenu({
       if (prev.some((item) => item.name === complement.name)) {
         return prev.filter((item) => item.name !== complement.name);
       }
-      if (prev.length >= 8) return prev;
+      // Açaí puro: cada complemento é cobrado, sem limite de 8
+      if (acaiMode !== "puro" && prev.length >= 8) return prev;
       return [...prev, complement];
     });
   };
@@ -679,6 +778,7 @@ function GuidedMenu({
   const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
   const resetSelections = () => {
+    setAcaiMode(null);
     setSelectedLineId(null);
     setSelectedMilkshakeSize(null);
     setSelectedFlavor("");
@@ -693,7 +793,10 @@ function GuidedMenu({
     if (stepId === stepsFor(type)[0].id) return true;
     if (productType !== type) return false;
     if (type === "acai") {
+      if (!acaiMode) return false;
+      if (stepId === "tamanho") return true;
       if (stepId === "sabor" || stepId === "prontos") return Boolean(selectedAcaiSize);
+      if (acaiMode === "puro") return Boolean(selectedAcaiSize);
       return Boolean(selectedAcaiSize && selectedAcaiFlavor);
     }
     if (stepId === "linha") return true; // depois das ofertas, montar é livre
@@ -754,6 +857,7 @@ function GuidedMenu({
       else removeItem(itemKey);
       setJustAdded(false);
       setProductType(restore.type);
+      setAcaiMode(restore.acaiMode ?? null);
       setStep(restore.step);
       setSelectedLineId(restore.lineId ?? null);
       setSelectedMilkshakeSize(restore.milkshakeSize ?? null);
@@ -805,9 +909,61 @@ function GuidedMenu({
     });
   };
 
+  // Passo 1 do açaí: com 4 complementos, sugestão da casa ou puro
+  const pickAcaiMode = (mode) => {
+    if (mode !== acaiMode) {
+      setSelectedAcaiSize(null);
+      setSelectedAcaiFlavor("");
+      setSelectedComplements([]);
+      setSelectedPremium([]);
+    }
+    setAcaiMode(mode);
+    setStep("tamanho");
+    scrollTop();
+  };
+
+  // "A partir de": menor preço de cada opção
+  const acaiModeOptions = [
+    {
+      id: "completo",
+      title: "Açaí com 4 complementos",
+      detail: "Escolha o tamanho, o sabor e 4 complementos inclusos.",
+      image: acai1,
+      fromPrice: minPrice(acaiOptions.sizes),
+    },
+    acaiOptions.readyCups.length > 0 && {
+      id: "sugestao",
+      title: "Açaí sugestão",
+      detail: "Escolha o tamanho e uma sugestão já montada pela casa.",
+      image: acaiOptions.readyCups.find((cup) => cup.imageUrl)?.imageUrl || acai1,
+      fromPrice: minPrice(acaiOptions.readyCups.flatMap((cup) => cup.sizes)),
+    },
+    acaiOptions.puroSizes.length > 0 && {
+      id: "puro",
+      title: "Açaí puro",
+      detail: `Escolha o tamanho e os complementos (+ ${fmt(ACAI_PURO_COMPLEMENT_PRICE)} cada).`,
+      image: acai1,
+      fromPrice: minPrice(acaiOptions.puroSizes),
+    },
+  ].filter(Boolean);
+
+  // Tamanhos da opção escolhida (na sugestão, só os que têm copo pronto)
+  const acaiSizesForMode =
+    acaiMode === "puro"
+      ? acaiOptions.puroSizes
+      : acaiMode === "sugestao"
+        ? acaiOptions.sizes.filter((size) =>
+            acaiOptions.readyCups.some((cup) =>
+              cup.sizes.some((cupSize) => cupSize.id === size.id),
+            ),
+          )
+        : acaiOptions.sizes;
+
   const pickAcaiSize = (size) => {
     setSelectedAcaiSize(size);
-    setStep(acaiOptions.readyCups.length ? "prontos" : "sabor");
+    setStep(
+      acaiMode === "sugestao" ? "prontos" : acaiMode === "puro" ? "complementos" : "sabor",
+    );
     scrollTop();
   };
 
@@ -826,7 +982,12 @@ function GuidedMenu({
 
   const pickReadyCup = ({ cup, size }) => {
     const itemKey = onAddReady({ cup, size });
-    finishItem(itemKey, { type: "acai", step: "prontos", acaiSize: selectedAcaiSize });
+    finishItem(itemKey, {
+      type: "acai",
+      step: "prontos",
+      acaiMode: "sugestao",
+      acaiSize: selectedAcaiSize,
+    });
   };
 
   const pickAcaiFlavor = (flavor) => {
@@ -837,6 +998,7 @@ function GuidedMenu({
 
   const addAcai = () => {
     const itemKey = onAddAcai({
+      mode: acaiMode,
       size: selectedAcaiSize,
       flavor: selectedAcaiFlavor,
       complements: selectedComplements,
@@ -845,6 +1007,7 @@ function GuidedMenu({
     finishItem(itemKey, {
       type: "acai",
       step: "complementos",
+      acaiMode,
       acaiSize: selectedAcaiSize,
       acaiFlavor: selectedAcaiFlavor,
       complements: selectedComplements,
@@ -902,13 +1065,19 @@ function GuidedMenu({
         hint:
           productType !== "acai"
             ? ""
-            : item.id === "tamanho"
+            : item.id === "tipo"
+              ? ACAI_MODE_LABELS[acaiMode] ?? ""
+              : item.id === "tamanho"
               ? sizeHint(selectedAcaiSize)
               : item.id === "sabor"
                 ? selectedAcaiFlavor
-                : selectedComplements.length
-                  ? `${selectedComplements.length}/8`
-                  : "",
+                : item.id === "prontos"
+                  ? ""
+                  : selectedComplements.length
+                    ? acaiMode === "puro"
+                      ? `${selectedComplements.length}`
+                      : `${selectedComplements.length}/8`
+                    : "",
         active: productType === "acai" && step === item.id,
         disabled: !isStepReachable("acai", item.id),
         onSelect: () => goToStep("acai", item.id),
@@ -925,31 +1094,48 @@ function GuidedMenu({
         : step === "tamanho"
           ? `${selectedLine.title}. Toque no tamanho.`
           : `${selectedLine.title}, ${sizeHint(selectedMilkshakeSize)}. Toque no sabor para colocar no carrinho.`
-      : step === "prontos"
-        ? `Copo ${sizeHint(selectedAcaiSize)}. Toque numa sugestão da casa para colocar no carrinho, ou monte o seu.`
+      : step === "tipo"
+        ? "Toque em uma opção."
+        : step === "prontos"
+        ? `Copo ${sizeHint(selectedAcaiSize)}. Toque numa sugestão da casa para colocar no carrinho.`
         : step === "tamanho"
-        ? "Toque no tamanho."
+        ? `${ACAI_MODE_LABELS[acaiMode] ?? "Açaí"}. Toque no tamanho.`
         : step === "sabor"
           ? `Copo ${sizeHint(selectedAcaiSize)}. Toque no sabor.`
+          : acaiMode === "puro"
+            ? `Açaí puro, copo ${sizeHint(selectedAcaiSize)}. Cada complemento custa + ${fmt(ACAI_PURO_COMPLEMENT_PRICE)}; os premium têm o próprio preço.`
           : `Toque para marcar ou desmarcar. Escolha 4 complementos inclusos no valor.${
               acaiOptions.premiumComplements.length
                 ? " Premium é cobrado à parte."
                 : ""
             }`;
 
-  const extraComplements = selectedComplements.length > 4;
+  const isAcaiPuro = acaiMode === "puro";
+  const extraComplements = !isAcaiPuro && selectedComplements.length > 4;
+  const puroComplementsTotal = isAcaiPuro
+    ? selectedComplements.length * ACAI_PURO_COMPLEMENT_PRICE
+    : 0;
   const premiumTotal = selectedPremium.reduce((sum, item) => sum + item.price, 0);
   const acaiTotal =
-    (selectedAcaiSize?.price ?? 0) + (extraComplements ? 5 : 0) + premiumTotal;
+    (selectedAcaiSize?.price ?? 0) +
+    (extraComplements ? 5 : 0) +
+    puroComplementsTotal +
+    premiumTotal;
   const complementsChosen = selectedComplements.length + selectedPremium.length;
 
   // Resumo à direita: o que já foi escolhido em cada etapa.
   const summaryRows =
     productType === "acai"
       ? [
-          { label: "Produto", value: "Açaí" },
+          {
+            label: "Produto",
+            value: ACAI_MODE_LABELS[acaiMode] ?? "Açaí",
+            active: step === "tipo",
+          },
           { label: "Copo", value: sizeHint(selectedAcaiSize), active: step === "tamanho" },
-          { label: "Sabor", value: selectedAcaiFlavor, active: step === "sabor" },
+          ...(acaiMode === "completo" || !acaiMode
+            ? [{ label: "Sabor", value: selectedAcaiFlavor, active: step === "sabor" }]
+            : []),
         ]
       : [
           { label: "Produto", value: "Milk shake" },
@@ -967,7 +1153,7 @@ function GuidedMenu({
         ];
   const summaryTotal =
     productType === "acai"
-      ? selectedAcaiSize
+      ? selectedAcaiSize && acaiMode !== "sugestao"
         ? acaiTotal
         : null
       : (selectedMilkshakeSize?.price ?? null);
@@ -991,15 +1177,19 @@ function GuidedMenu({
           : step === "linha"
           ? `Qual linha de milk shake? ${spokenList(milkshakeLines.map((line) => line.title))}.`
           : step === "tamanho"
-            ? `Qual o tamanho? ${selectedLine.sizes.map(spokenSize).join(". ")}.`
+            ? `Qual o tamanho? ${selectedLine.sizes.map((size) => spokenSize(size, { withPrice: false })).join(". ")}.`
             : "Agora toque no sabor para colocar no carrinho."
-        : step === "prontos"
-          ? `Quer uma sugestão da casa? ${spokenList(readyCupsForSize.map((entry) => entry.cup.name))}. Ou toque em monte o seu.`
+        : step === "tipo"
+          ? `Qual açaí você quer? ${spokenList(acaiModeOptions.map((option) => option.title))}.`
+          : step === "prontos"
+          ? `Qual sugestão da casa? ${spokenList(readyCupsForSize.map((entry) => entry.cup.name))}.`
           : step === "tamanho"
-          ? `Qual o tamanho do copo? ${acaiOptions.sizes.map(spokenSize).join(". ")}.`
+          ? `Qual o tamanho do copo? ${acaiSizesForMode.map((size) => spokenSize(size, { withPrice: false })).join(". ")}.`
           : step === "sabor"
             ? `Qual o sabor do açaí? ${spokenList(acaiOptions.flavors.map((flavor) => flavor.name))}.`
-            : "Escolha os complementos. Quatro estão inclusos. Depois toque em colocar no carrinho.";
+            : acaiMode === "puro"
+              ? "Escolha os complementos. Cada um é cobrado à parte. Depois toque em colocar no carrinho."
+              : "Escolha os complementos. Quatro estão inclusos. Depois toque em colocar no carrinho.";
   useTotemVoice(voicePrompt);
 
   return (
@@ -1054,7 +1244,7 @@ function GuidedMenu({
               image={acai1}
               alt="Acai Dubob"
               title="Acai"
-              description="Escolha tamanho, sabor e ate 4 complementos inclusos."
+              description="Com 4 complementos inclusos, sugestão da casa ou açaí puro."
               large={isTotemProductIntro}
               onClick={() => startProduct("acai")}
             />
@@ -1235,6 +1425,7 @@ function GuidedMenu({
 
               {productType === "milkshake" && step === "tamanho" && (
                 <div className={fewOptionsGrid(big, true)}>
+                  {/* Sem preço no tamanho: o valor aparece no carrinho */}
                   {selectedLine.sizes.map((size) => (
                     <OptionTile
                       key={size.id}
@@ -1242,8 +1433,6 @@ function GuidedMenu({
                       fill
                       title={size.label}
                       detail={size.ml}
-                      price={fmt(size.price)}
-                      oldPrice={size.originalPrice ? fmt(size.originalPrice) : null}
                       selected={selectedMilkshakeSize?.id === size.id}
                       disabled={!isProductReady}
                       onClick={() => pickMilkshakeSize(size)}
@@ -1294,7 +1483,7 @@ function GuidedMenu({
                 </div>
               )}
 
-              {/* Depois do tamanho: sugestões da casa (copos prontos) ou "Monte o seu" */}
+              {/* Açaí sugestão: depois do tamanho, os copos prontos da casa */}
               {productType === "acai" && step === "prontos" && (
                 <div className="space-y-6">
                   {readyCupsForSize.length > 0 ? (
@@ -1334,39 +1523,41 @@ function GuidedMenu({
                     </div>
                   ) : (
                     <p className={`rounded-2xl bg-accent/60 p-5 font-bold text-primary/70 ${big ? "text-xl" : "text-sm"}`}>
-                      Não temos sugestão pronta nesse tamanho. Monte o seu!
+                      Não temos sugestão pronta nesse tamanho. Volte e escolha outro tamanho.
                     </p>
                   )}
+                </div>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep("sabor");
-                      scrollTop();
-                    }}
-                    className={`flex w-full items-center justify-center gap-3 rounded-3xl border-4 border-dashed border-secondary bg-white font-black text-secondary transition hover:bg-secondary/5 active:scale-[0.98] ${
-                      big ? "px-8 py-8 text-4xl" : "px-6 py-5 text-xl"
-                    }`}
-                  >
-                    🛠️ Monte o seu açaí
-                    <span className={`font-bold text-primary/60 ${big ? "text-xl" : "text-sm"}`}>
-                      (sabor e complementos do seu jeito)
-                    </span>
-                  </button>
+              {/* Passo 1 do açaí: com 4 complementos, sugestão ou puro ("a partir de") */}
+              {productType === "acai" && step === "tipo" && (
+                <div className={fewOptionsGrid(big)}>
+                  {acaiModeOptions.map((option) => (
+                    <OptionTile
+                      key={option.id}
+                      big={big}
+                      fill
+                      title={option.title}
+                      image={option.image}
+                      detail={option.detail}
+                      price={option.fromPrice != null ? `a partir de ${fmt(option.fromPrice)}` : null}
+                      selected={acaiMode === option.id}
+                      onClick={() => pickAcaiMode(option.id)}
+                    />
+                  ))}
                 </div>
               )}
 
               {productType === "acai" && step === "tamanho" && (
                 <div className={fewOptionsGrid(big, true)}>
-                  {acaiOptions.sizes.map((size) => (
+                  {/* Sem preço no tamanho: o valor aparece no carrinho */}
+                  {acaiSizesForMode.map((size) => (
                     <OptionTile
                       key={size.id}
                       big={big}
                       fill
                       title={size.label}
                       detail={size.ml}
-                      price={fmt(size.price)}
-                      oldPrice={size.originalPrice ? fmt(size.originalPrice) : null}
                       selected={selectedAcaiSize?.id === size.id}
                       onClick={() => pickAcaiSize(size)}
                     />
@@ -1409,7 +1600,9 @@ function GuidedMenu({
                     <p
                       className={`mb-4 font-bold text-text-muted ${big ? "text-xl" : "text-sm"}`}
                     >
-                      Não entram nos 4 inclusos: cada um é cobrado à parte.
+                      {isAcaiPuro
+                        ? "Cada um com o próprio preço."
+                        : "Não entram nos 4 inclusos: cada um é cobrado à parte."}
                     </p>
                     <div className={manyOptionsGrid(big)}>
                       {acaiOptions.suggestionComplements.map((complement) => (
@@ -1429,12 +1622,14 @@ function GuidedMenu({
                     <h3
                       className={`mt-8 font-black text-primary ${big ? "text-3xl" : "text-xl"}`}
                     >
-                      Complementos inclusos
+                      {isAcaiPuro ? "Complementos" : "Complementos inclusos"}
                     </h3>
                     <p
                       className={`mb-4 font-bold text-text-muted ${big ? "text-xl" : "text-sm"}`}
                     >
-                      Escolha 4 complementos inclusos no valor.
+                      {isAcaiPuro
+                        ? `Açaí puro: cada complemento custa + ${fmt(ACAI_PURO_COMPLEMENT_PRICE)}.`
+                        : "Escolha 4 complementos inclusos no valor."}
                     </p>
                   </div>
                 )}
@@ -1451,8 +1646,11 @@ function GuidedMenu({
                         big={big}
                         title={complement.name}
                         image={complement.imageUrl || (big ? "" : acai1)}
+                        price={isAcaiPuro ? `+ ${fmt(ACAI_PURO_COMPLEMENT_PRICE)}` : null}
                         selected={selected}
-                        disabled={!selected && selectedComplements.length >= 8}
+                        disabled={
+                          !isAcaiPuro && !selected && selectedComplements.length >= 8
+                        }
                         onClick={() => toggleComplement(complement)}
                       />
                     );
@@ -1472,7 +1670,9 @@ function GuidedMenu({
                     <p
                       className={`mb-4 font-bold text-text-muted ${big ? "text-xl" : "text-sm"}`}
                     >
-                      Não entram nos 4 inclusos: cada um é cobrado à parte.
+                      {isAcaiPuro
+                        ? "Cada um com o próprio preço."
+                        : "Não entram nos 4 inclusos: cada um é cobrado à parte."}
                     </p>
                     <div className={manyOptionsGrid(big)}>
                       {acaiOptions.premiumComplements.map((complement) => (
@@ -1499,6 +1699,7 @@ function GuidedMenu({
                 rows={summaryRows}
                 complements={productType === "acai" ? selectedComplements : null}
                 premium={productType === "acai" ? selectedPremium : null}
+                puroPrice={isAcaiPuro ? ACAI_PURO_COMPLEMENT_PRICE : null}
                 total={summaryTotal}
               />
             )}
@@ -1508,7 +1709,11 @@ function GuidedMenu({
             <ConfirmBar
               big={big}
               summary={
-                complementsChosen
+                isAcaiPuro
+                  ? complementsChosen
+                    ? `${complementsChosen} complemento(s) escolhido(s)`
+                    : "Açaí puro, sem complementos"
+                  : complementsChosen
                   ? `${selectedComplements.length} de 8 escolhidos${
                       extraComplements ? " (inclui + R$ 5,00)" : ""
                     }${
@@ -1518,9 +1723,11 @@ function GuidedMenu({
                     }`
                   : "Escolha pelo menos 1 complemento"
               }
-              detail={`Copo ${sizeHint(selectedAcaiSize)} · ${selectedAcaiFlavor}`}
+              detail={`Copo ${sizeHint(selectedAcaiSize)} · ${
+                isAcaiPuro ? "Açaí puro" : selectedAcaiFlavor
+              }`}
               total={fmt(acaiTotal)}
-              disabled={!isProductReady || complementsChosen === 0}
+              disabled={!isProductReady || (!isAcaiPuro && complementsChosen === 0)}
               onConfirm={addAcai}
             />
           )}
@@ -1696,10 +1903,14 @@ function OptionTile({
 }
 
 // Coluna da direita: o que o cliente já escolheu (complementos numerados).
-function OrderSummary({ big, rows, complements, premium, total }) {
-  const included = 4;
+function OrderSummary({ big, rows, complements, premium, puroPrice = null, total }) {
+  // Açaí puro: nenhum incluso, cada complemento mostra o próprio valor
+  const isPuro = puroPrice != null;
+  const included = isPuro ? 0 : 4;
   const slots = complements
-    ? Math.max(included, Math.min(8, complements.length))
+    ? isPuro
+      ? complements.length
+      : Math.max(included, Math.min(8, complements.length))
     : 0;
 
   return (
@@ -1738,7 +1949,7 @@ function OrderSummary({ big, rows, complements, premium, total }) {
       {complements && (
         <div className={big ? "mt-3 px-3" : "mt-2 px-3"}>
           <p className={`font-bold text-primary/60 ${big ? "text-base" : "text-xs"}`}>
-            Complementos ({complements.length}/8)
+            Complementos ({isPuro ? complements.length : `${complements.length}/8`})
           </p>
           <ol className={big ? "mt-1 space-y-1" : "mt-1 space-y-0.5"}>
             {Array.from({ length: slots }, (_, index) => {
@@ -1751,7 +1962,11 @@ function OrderSummary({ big, rows, complements, premium, total }) {
                   <span className="font-black text-secondary">{index + 1}:</span>
                   <span className={item ? "font-bold text-primary" : "text-primary/30"}>
                     {item ? item.name : "—"}
-                    {item && index >= included ? (
+                    {item && isPuro ? (
+                      <span className="ml-1 text-xs font-black text-secondary">
+                        + {fmt(puroPrice)}
+                      </span>
+                    ) : item && index >= included ? (
                       <span className="ml-1 text-xs font-black text-secondary">+</span>
                     ) : null}
                   </span>
@@ -1759,7 +1974,7 @@ function OrderSummary({ big, rows, complements, premium, total }) {
               );
             })}
           </ol>
-          {complements.length > included && (
+          {!isPuro && complements.length > included && (
             <p className={`mt-1 font-bold text-secondary ${big ? "text-sm" : "text-xs"}`}>
               + R$ 5,00 pelos extras
             </p>

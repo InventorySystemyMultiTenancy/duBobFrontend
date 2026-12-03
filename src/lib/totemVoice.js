@@ -143,11 +143,11 @@ export function spokenPrice(value) {
   return centavos ? `${reaisText} e ${centavos} centavos` : reaisText;
 }
 
-export function spokenSize(size) {
+export function spokenSize(size, { withPrice = true } = {}) {
   const letter = SIZE_LETTERS[size.label] ?? size.label;
   // Fala as letras "ml" (a voz leria "ml" como "mililitros")
   const ml = String(size.ml ?? "").replace(/\s*ml\b/i, " eme éle");
-  return `${letter}, ${ml}, ${spokenPrice(size.price)}`;
+  return withPrice ? `${letter}, ${ml}, ${spokenPrice(size.price)}` : `${letter}, ${ml}`;
 }
 
 // Nomes cadastrados sem acento, para a voz pronunciar certo.

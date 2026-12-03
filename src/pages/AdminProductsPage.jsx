@@ -54,7 +54,8 @@ const ADMIN_GROUPS = [
         item: "copo",
         kind: "product",
         fixed: true,
-        where: "Passo 1 do açaí: os tamanhos P, M, G e MG e o preço de cada um.",
+        where:
+          "Preço de cada tamanho (P, M, G e MG). \"Acai no Copo\" é o açaí com 4 complementos inclusos; \"Acai Puro\" é o copo sem sabor e sem complementos inclusos (cada complemento incluso do outro açaí custa R$ 2,50; os premium mantêm o preço deles).",
       },
       {
         id: "acai_prontos",
@@ -62,7 +63,7 @@ const ADMIN_GROUPS = [
         item: "copo pronto",
         kind: "product",
         where:
-          "Depois que o cliente escolhe o tamanho do açaí: copos já montados pela casa, com o preço de cada tamanho. Embaixo aparece o \"Monte o seu\". Escreva na descrição o que vai no copo.",
+          "Opção \"Açaí sugestão\": depois do tamanho, aparecem os copos já montados pela casa, com o preço de cada tamanho. Escreva na descrição o que vai no copo.",
         category: "acai pronto",
       },
       {
@@ -215,7 +216,7 @@ const MOVABLE_SECTIONS = ALL_SECTIONS.filter(
 // Links antigos (?secao=bases, ?secao=all) continuam funcionando
 const LEGACY_SECTION_IDS = { bases: "acai_copo", all: "acai_copo" };
 
-const ACAI_BASE_IDS = new Set(["db_acai_copo", "db_acai_tradicional"]);
+const ACAI_BASE_IDS = new Set(["db_acai_copo", "db_acai_tradicional", "db_acai_puro"]);
 const MILKSHAKE_BASE_IDS = new Set([
   "db_milkshake_tradicional",
   "db_milkshake_especial",
