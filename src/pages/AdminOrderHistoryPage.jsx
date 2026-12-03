@@ -7,6 +7,7 @@ import { useTranslation } from "../context/I18nContext.jsx";
 import { askPaymentMethod } from "../lib/paymentMethodPrompt.js";
 
 import PageHeader from "../components/PageHeader.jsx";
+import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
 import { getOrderStatusLabel } from "../lib/orderStatus.js";
 import { orderNumber } from "../lib/orderNumber.js";
 const STATUS_CLASS = {
@@ -173,6 +174,35 @@ function AdminOrderHistoryPage() {
     if (!paymentMethod) return;
     markAsPaid({ orderId, paymentMethod });
   };
+
+  // Cancelar pelo histórico: pedido pago online ou na maquininha Mercado
+  // Pago é estornado automaticamente pelo backend antes de cancelar.
+  const {
+    mutate: cancelOrder,
+    variables: cancellingVars,
+    isPending: isCancelling,
+  } = useMutation({
+    mutationFn: async ({ orderId, motivo }) =>
+      (await api.patch(`/orders/${orderId}/cancel`, { motivo })).data,
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-order-history"] });
+      const estorno = res?.data?.estorno;
+      if (estorno?.tipo === "AUTOMATICO") {
+        toast.success("Pedido cancelado e valor estornado ao cliente.");
+      } else if (estorno?.tipo === "MANUAL") {
+        toast("Pedido cancelado. Lembre de devolver o valor ao cliente.", {
+          icon: "⚠️",
+          duration: 8000,
+        });
+      } else {
+        toast.success("Pedido cancelado.");
+      }
+    },
+    onError: (err) =>
+      toast.error(err?.response?.data?.message || "Não foi possível cancelar o pedido.", {
+        duration: 10000,
+      }),
+  });
 
   const {
     mutate: markAsRefunded,
@@ -594,6 +624,18 @@ function AdminOrderHistoryPage() {
                       )}
                     </div>
                   )}
+
+                  {!["CANCELADO", "ENTREGUE"].includes(order.status) &&
+                    !order.externalSource && (
+                      <div className="mb-3">
+                        <StoreCancelPanel
+                          order={order}
+                          cancelling={isCancelling && cancellingVars?.orderId === order.id}
+                          disabled={isCancelling}
+                          onConfirm={(motivo) => cancelOrder({ orderId: order.id, motivo })}
+                        />
+                      </div>
+                    )}
 
                   {order.deliveryAddress && (
                     <p className="mb-2 text-xs text-smoke">
