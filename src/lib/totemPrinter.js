@@ -3,8 +3,13 @@
 // 48 colunas. A página de código padrão da impressora já é WPC1252 (Latin I),
 // então o texto vai em CP1252 e os acentos saem certos sem trocar nada nela.
 //
-// Quem imprime é o app Android do totem (window.DubobPrinter, ver
-// dubobTotemApp/.../TotemPrinter.java). No navegador comum nada acontece.
+// Quem imprime, em ordem de preferência:
+//  1. Fully Kiosk Browser (Android) + app RawBT: o site chama
+//     fully.startIntent com o cupom em base64 e o RawBT manda para a USB.
+//     No Fully: Advanced Web Settings > Enable JavaScript Interface (PLUS).
+//  2. App Android próprio do totem (window.DubobPrinter, ver
+//     dubobTotemApp/.../TotemPrinter.java).
+// No navegador comum nada acontece.
 import { orderNumber } from "./orderNumber.js";
 import { parseItemNotes } from "./itemNotes.js";
 
@@ -195,8 +200,32 @@ function toBase64(bytes) {
   return btoa(binary);
 }
 
-export function hasTotemPrinter() {
+const RAWBT_PACKAGE = "ru.a402d.rawbtprinter";
+
+function hasFullyRawBt() {
+  return typeof window !== "undefined" && typeof window.fully?.startIntent === "function";
+}
+
+function hasDubobApp() {
   return typeof window !== "undefined" && typeof window.DubobPrinter?.print === "function";
+}
+
+export function hasTotemPrinter() {
+  return hasFullyRawBt() || hasDubobApp();
+}
+
+// O RawBT não devolve se imprimiu; se o Fully aceitou o pedido, conta como ok.
+function printWithRawBt(base64) {
+  const url = `intent:base64,${base64}#Intent;scheme=rawbt;package=${RAWBT_PACKAGE};end;`;
+  window.fully.startIntent(url);
+  // O RawBT pode vir para a frente: traz o totem de volta logo depois.
+  window.setTimeout(() => {
+    try {
+      window.fully.bringToForeground?.();
+    } catch {
+      // sem a função nesta versão do Fully: segue
+    }
+  }, 1500);
 }
 
 function printedOrders() {
@@ -226,6 +255,19 @@ export function wasPrinted(orderId) {
 export function printTotemReceipt(order, options = {}) {
   if (!hasTotemPrinter()) {
     return Promise.resolve({ ok: false, error: "sem impressora neste aparelho" });
+  }
+  if (!hasDubobApp()) {
+    try {
+      const bytes = buildTotemReceipt(order, options);
+      if (order?.id) markPrinted(order.id);
+      printWithRawBt(toBase64(bytes));
+      return Promise.resolve({ ok: true, error: null });
+    } catch (error) {
+      return Promise.resolve({
+        ok: false,
+        error: error?.message || "não foi possível chamar o RawBT",
+      });
+    }
   }
   const jobId = `job${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
   return new Promise((resolve) => {
