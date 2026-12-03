@@ -11,7 +11,11 @@ const MOTIVOS = [
 ];
 const OUTRO = "__outro__";
 
-const PROVEDORES = { MERCADO_PAGO: "Mercado Pago", SUMUP: "SumUp" };
+const PROVEDORES = {
+  MERCADO_PAGO: "Mercado Pago",
+  MERCADO_PAGO_POINT: "Mercado Pago",
+  SUMUP: "SumUp",
+};
 
 const FORMAS = {
   DINHEIRO: "dinheiro",
@@ -30,7 +34,7 @@ function RefundNotice({ order }) {
   if (order.estorno?.tipo === "AUTOMATICO") {
     return (
       <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 ring-1 ring-emerald-200">
-        💸 Pago online. {valor} volta para o cliente automaticamente
+        💸 {order.estorno.provedor === "MERCADO_PAGO_POINT" ? "Pago na maquininha." : "Pago online."} {valor} volta para o cliente automaticamente
         {PROVEDORES[order.estorno.provedor] ? ` pelo ${PROVEDORES[order.estorno.provedor]}` : ""}.
       </p>
     );
