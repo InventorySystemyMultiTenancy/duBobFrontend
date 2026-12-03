@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   buildTotemReceipt,
   buildTotemReceiptText,
+  printTotemReceipt,
   RAWBT_PACKAGE,
   toBase64,
 } from "../lib/totemPrinter.js";
@@ -96,8 +97,18 @@ const METHODS = [
   },
 ];
 
+function readUsbDevices() {
+  try {
+    return JSON.parse(window.DubobPrinter?.describeUsb?.() ?? "null");
+  } catch {
+    return null;
+  }
+}
+
 export default function PrinterTestPage() {
   const [info] = useState(fullyInfo);
+  const hasApp = typeof window.DubobPrinter?.print === "function";
+  const [usbDevices, setUsbDevices] = useState(readUsbDevices);
   const [log, setLog] = useState([]);
   const add = (text) =>
     setLog((current) => [`${new Date().toLocaleTimeString("pt-BR")} — ${text}`, ...current]);
@@ -109,6 +120,23 @@ export default function PrinterTestPage() {
     } catch (error) {
       add(`${method.label}: ERRO ${error?.message ?? error}`);
     }
+  };
+
+  const appPrint = async () => {
+    add("App Dubob: enviando cupom de teste...");
+    const { ok, error } = await printTotemReceipt(sampleOrder(), SAMPLE_OPTIONS);
+    add(ok ? "App Dubob: impresso." : `App Dubob: ERRO ${error}`);
+    setUsbDevices(readUsbDevices());
+  };
+
+  const appPermission = () => {
+    try {
+      window.DubobPrinter.requestPermission?.();
+      add("App Dubob: permissão USB pedida. Aceite na tela e marque 'usar por padrão'.");
+    } catch (error) {
+      add(`App Dubob: ERRO ${error?.message ?? error}`);
+    }
+    window.setTimeout(() => setUsbDevices(readUsbDevices()), 4000);
   };
 
   const openRawBt = () => {
@@ -144,10 +172,48 @@ export default function PrinterTestPage() {
           {info && row("Android", true, info.android)}
           {info && row("fully.startIntent", info.startIntent)}
           {info && row("fully.startApplication", info.startApplication)}
-          {row("App Dubob (window.DubobPrinter)", Boolean(window.DubobPrinter))}
+          {row("App Dubob (window.DubobPrinter)", hasApp)}
         </ul>
 
-        {!info && (
+        {hasApp && (
+          <div className="mt-6 rounded-xl border border-border-soft p-4">
+            <h2 className="text-xl font-black">App Dubob Totem</h2>
+            <p className="mt-1 text-sm text-text-muted">
+              Aparelhos na USB (a impressora escolhida aparece marcada):
+            </p>
+            <ul className="mt-2 space-y-2 font-mono text-sm">
+              {(usbDevices ?? []).length === 0 && <li>Nenhum aparelho USB encontrado.</li>}
+              {(usbDevices ?? []).map((device) => (
+                <li
+                  key={device.name}
+                  className={device.chosen ? "rounded bg-emerald-50 p-2" : "rounded bg-accent/60 p-2"}
+                >
+                  {device.chosen ? "★ " : ""}usb_{device.vendorId}_{device.productId} · classes{" "}
+                  {device.interfaces.map((item) => `${item.class}${item.bulkOut ? "↑" : ""}`).join(", ")}{" "}
+                  · permissão {device.permission ? "SIM" : "NÃO"}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 grid gap-3">
+              <button
+                type="button"
+                onClick={appPermission}
+                className="rounded-xl border-2 border-secondary px-5 py-4 text-lg font-black text-secondary"
+              >
+                Pedir permissão da impressora USB
+              </button>
+              <button
+                type="button"
+                onClick={appPrint}
+                className="rounded-xl bg-secondary px-5 py-4 text-lg font-black text-white"
+              >
+                Imprimir cupom de teste pelo app
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!info && !hasApp && (
           <p className="mt-4 rounded-xl bg-red-50 p-4 font-bold text-red-700">
             O site não está vendo o Fully. No Fully: Settings → Advanced Web Settings → ligue
             “Enable JavaScript Interface” (precisa do Fully PLUS) e recarregue esta página.

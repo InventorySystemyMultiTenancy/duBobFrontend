@@ -299,18 +299,29 @@ function TotemIdleGuard() {
     setExitPasswordError("");
   };
 
-  const handleExitPasswordSubmit = async (event) => {
-    event.preventDefault();
+  const checkExitPin = async () => {
     const normalizedPassword = exitPassword.replace(/\D/g, "");
     const result = await verifyExitPin("totem", normalizedPassword);
-
     if (!result.ok) {
       setExitPasswordError(result.message);
       setExitPassword("");
-      return;
     }
+    return result.ok;
+  };
 
+  const handleExitPasswordSubmit = async (event) => {
+    event.preventDefault();
+    if (!(await checkExitPin())) return;
     finishTotemSession({ exitTotem: true });
+  };
+
+  // Só no app Dubob Totem (não tem barra de endereço): abre o teste da
+  // impressora sem sair do modo totem, com o mesmo PIN.
+  const hasTotemApp = typeof window.DubobPrinter?.print === "function";
+  const openPrinterTest = async () => {
+    if (!(await checkExitPin())) return;
+    closeExitPassword();
+    navigate("/teste-impressora");
   };
 
   useEffect(() => stopLogoHold, []);
@@ -409,6 +420,15 @@ function TotemIdleGuard() {
                 Sair
               </button>
             </div>
+            {hasTotemApp && (
+              <button
+                type="button"
+                onClick={openPrinterTest}
+                className="mt-3 w-full rounded-2xl border border-secondary px-4 py-3 text-base font-black text-secondary"
+              >
+                Testar impressora
+              </button>
+            )}
           </form>
         </div>
       )}
