@@ -129,6 +129,19 @@ export default function PrinterTestPage() {
     setUsbDevices(readUsbDevices());
   };
 
+  const choosePrinter = (device) => {
+    try {
+      window.DubobPrinter.selectPrinter?.(device.vendorId, device.productId);
+      add(
+        `App Dubob: impressora usb_${device.vendorId}_${device.productId} escolhida. Aceite a permissão se aparecer.`,
+      );
+    } catch (error) {
+      add(`App Dubob: ERRO ${error?.message ?? error}`);
+    }
+    setUsbDevices(readUsbDevices());
+    window.setTimeout(() => setUsbDevices(readUsbDevices()), 4000);
+  };
+
   const appPermission = () => {
     try {
       window.DubobPrinter.requestPermission?.();
@@ -191,6 +204,17 @@ export default function PrinterTestPage() {
                   {device.chosen ? "★ " : ""}usb_{device.vendorId}_{device.productId} · classes{" "}
                   {device.interfaces.map((item) => `${item.class}${item.bulkOut ? "↑" : ""}`).join(", ")}{" "}
                   · permissão {device.permission ? "SIM" : "NÃO"}
+                  {!device.chosen &&
+                    typeof window.DubobPrinter?.selectPrinter === "function" &&
+                    device.interfaces.some((item) => item.bulkOut) && (
+                      <button
+                        type="button"
+                        onClick={() => choosePrinter(device)}
+                        className="ml-2 rounded-lg bg-secondary px-3 py-1 font-sans text-xs font-black text-white"
+                      >
+                        Usar esta
+                      </button>
+                    )}
                 </li>
               ))}
             </ul>
