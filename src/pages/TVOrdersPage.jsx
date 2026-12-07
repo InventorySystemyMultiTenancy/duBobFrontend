@@ -3,6 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
 import { getCustomerName, isCounterOrder } from "../lib/orderCustomer.js";
 import { orderNumber } from "../lib/orderNumber.js";
+import {
+  ConnectionLostBanner,
+  FullscreenButton,
+  LiveStatusPill,
+} from "../components/LiveStatus.jsx";
+import { useLiveState } from "../lib/useLiveState.js";
+import { useRealtimeStatus } from "../lib/realtimeStatus.js";
+import { useKioskScreen } from "../lib/useKioskScreen.js";
 
 // Retirada (totem/balcão) pronta pula o PRONTO e fica em SAIU_PARA_ENTREGA
 // esperando o cliente: na TV ela também aparece como pronta.
@@ -87,7 +95,7 @@ function StatusColumn({ status, orders }) {
       </div>
 
       {/* TV larga: cada status vira várias colunas de pedidos */}
-      <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] content-start gap-4 overflow-hidden">
+      <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] content-start gap-4 overflow-hidden">
         {orders.length ? (
           orders.slice(0, MAX_TILES).map((order) => (
             <OrderTile key={order.id} order={order} />
@@ -102,15 +110,31 @@ function StatusColumn({ status, orders }) {
   );
 }
 
+// Preparando e Pronto ficam sempre lado a lado (grid-cols-2 sem breakpoint):
+// navegador de TV costuma informar largura menor que 1024 px.
 export default function TVOrdersPage() {
-  const { data: orders = [], isLoading, isError } = useQuery({
+  const kiosk = useKioskScreen();
+  const realtimeStatus = useRealtimeStatus();
+  const {
+    data: orders = [],
+    isLoading,
+    isLoadingError: isError,
+    isRefetchError,
+    dataUpdatedAt,
+  } = useQuery({
     queryKey: ["tv-orders"],
     queryFn: async () => {
       const response = await api.get("/orders");
       return response.data?.data ?? [];
     },
-    refetchInterval: 5000,
+    // Com tempo real a TV muda na hora; a busca é só a garantia.
+    refetchInterval: realtimeStatus === "connected" ? 15_000 : 5_000,
     refetchIntervalInBackground: true,
+  });
+  // Uma busca que falhou não apaga a TV: os pedidos ficam e a faixa avisa.
+  const live = useLiveState({
+    dataUpdatedAt,
+    fetchFailed: isError || isRefetchError,
   });
 
   const visibleOrders = useMemo(
@@ -129,7 +153,9 @@ export default function TVOrdersPage() {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-primary px-4 py-5 text-white sm:px-8 sm:py-7">
+    <main className="relative min-h-screen overflow-hidden bg-primary text-white">
+      <ConnectionLostBanner live={live} />
+      <div className="relative px-4 py-5 sm:px-8 sm:py-7">
       <div
         className="pointer-events-none absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full bg-secondary/35 blur-3xl"
         aria-hidden="true"
@@ -147,6 +173,11 @@ export default function TVOrdersPage() {
         <p className="text-sm font-black uppercase tracking-[0.32em] text-gold sm:text-2xl">
           Acompanhe seu pedido
         </p>
+        <div className="ml-auto flex items-center gap-3">
+          <LiveStatusPill live={live} size="lg" />
+          {/* Some em tela cheia para não aparecer no telão */}
+          {!kiosk.isFullscreen ? <FullscreenButton kiosk={kiosk} /> : null}
+        </div>
       </header>
 
       {isLoading ? (
@@ -158,11 +189,18 @@ export default function TVOrdersPage() {
           Não foi possível carregar os pedidos.
         </div>
       ) : (
-        <div className="relative grid min-h-0 gap-7 lg:h-[calc(100vh-150px)] lg:grid-cols-2">
+        <div className="relative grid h-[calc(100vh-150px)] min-h-0 grid-cols-2 gap-4 sm:gap-7">
           <StatusColumn status="PREPARANDO" orders={preparing} />
           <StatusColumn status="PRONTO" orders={ready} />
         </div>
       )}
+      </div>
+
+      {!kiosk.isFullscreen && kiosk.supported ? (
+        <p className="pointer-events-none fixed inset-x-0 bottom-3 text-center text-sm font-semibold text-white/60">
+          Toque na tela ou aperte qualquer tecla do controle para tela cheia
+        </p>
+      ) : null}
     </main>
   );
 }

@@ -29,6 +29,14 @@ import { parseItemNotes } from "../lib/itemNotes.js";
 import { getCustomerName, isCounterOrder, isIfoodOrder } from "../lib/orderCustomer.js";
 import IfoodOrderPanel from "../components/IfoodOrderPanel.jsx";
 import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
+import {
+  ConnectionLostBanner,
+  FullscreenButton,
+  LiveStatusPill,
+} from "../components/LiveStatus.jsx";
+import { useLiveState } from "../lib/useLiveState.js";
+import { useRealtimeStatus } from "../lib/realtimeStatus.js";
+import { useKioskScreen } from "../lib/useKioskScreen.js";
 import { orderNumber } from "../lib/orderNumber.js";
 import {
   EXTERNAL_MOTOBOY_ID,
@@ -736,6 +744,9 @@ function KitchenPage() {
   const isDeliveryKitchenUser = user?.role === "COZINHA_DELIVERY";
   const location = useLocation();
   const isKitchenUser = isNormalKitchenUser || isDeliveryKitchenUser;
+  // Tablet/TV da cozinha: tela cheia no primeiro toque e tela sempre acesa.
+  const kiosk = useKioskScreen({ auto: isKitchenUser });
+  const realtimeStatus = useRealtimeStatus();
   // Admin abrindo a cozinha normal vê o mesmo que a cozinha: só o preparo
   const isAdminOnKitchen =
     user?.role === "ADMIN" && location.pathname === "/cozinha";
@@ -935,7 +946,8 @@ function KitchenPage() {
   const {
     data: orders = [],
     isLoading,
-    isError,
+    isLoadingError: isError,
+    isRefetchError,
     dataUpdatedAt,
   } = useQuery({
     queryKey: ["kitchen-orders"],
@@ -943,7 +955,15 @@ function KitchenPage() {
       const res = await api.get("/orders");
       return res.data?.data ?? [];
     },
-    refetchInterval: 120_000,
+    // O tempo real avisa na hora; a busca periódica é a garantia. Sem tempo
+    // real ela fica bem mais frequente.
+    refetchInterval: realtimeStatus === "connected" ? 30_000 : 10_000,
+    refetchIntervalInBackground: true,
+  });
+  // Uma busca que falhou não esconde os pedidos: mostra a faixa "sem conexão".
+  const live = useLiveState({
+    dataUpdatedAt,
+    fetchFailed: isError || isRefetchError,
   });
 
   const {
@@ -1060,13 +1080,6 @@ function KitchenPage() {
       ),
   });
 
-  const lastUpdate = dataUpdatedAt
-    ? new Date(dataUpdatedAt).toLocaleTimeString("pt-BR", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : "--";
   const currentNow = useMemo(() => new Date(now), [now]);
   const overdueCount = useMemo(
     () =>
@@ -1336,6 +1349,7 @@ function KitchenPage() {
     return (
       <main className="min-h-screen text-gray-900">
         <header className="sticky top-0 z-30 bg-primary text-white shadow-lg">
+          <ConnectionLostBanner live={live} />
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3">
               <img
@@ -1356,13 +1370,8 @@ function KitchenPage() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="flex items-center gap-2 text-xs font-bold text-white/80">
-                <span className="relative flex h-3 w-3">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                  <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500" />
-                </span>
-                {t("KITCHEN_LIVE", "Ao vivo")}
-              </span>
+              <LiveStatusPill live={live} />
+              <FullscreenButton kiosk={kiosk} />
               <button
                 type="button"
                 onClick={isAdminOnKitchen ? handleGoBack : logout}
@@ -1400,6 +1409,7 @@ function KitchenPage() {
   return (
     <main className="min-h-screen text-gray-900">
       <header className="sticky top-0 z-30 bg-primary text-white shadow-lg">
+        <ConnectionLostBanner live={live} />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <img
@@ -1412,18 +1422,7 @@ function KitchenPage() {
                 ? "Cozinha Delivery"
                 : t("KITCHEN_TITLE", "Cozinha")}
             </h1>
-            <span className="flex items-center gap-1.5 text-xs font-bold text-white/80">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-green-500" />
-              </span>
-              {t("KITCHEN_LIVE", "Ao vivo")}
-            </span>
-            {showHeaderDetails && (
-              <span className="hidden text-xs text-white/60 lg:inline">
-                atualizado às {lastUpdate}
-              </span>
-            )}
+            <LiveStatusPill live={live} />
             {showHeaderDetails && overdueCount > 0 && (
               <span className="rounded-full bg-red-500 px-2.5 py-0.5 text-xs font-bold text-white">
                 {t(
@@ -1442,6 +1441,7 @@ function KitchenPage() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <FullscreenButton kiosk={kiosk} />
             <button
               type="button"
               onClick={handleGoBack}

@@ -26,6 +26,9 @@ export function AuthProvider({ children }) {
 
     localStorage.setItem("pc_token", payload.accessToken);
     localStorage.setItem("pc_user", JSON.stringify(payload.user));
+    // Pede ao navegador para não apagar o login sozinho (tablets e TVs
+    // costumam limpar dados de sites quando falta espaço).
+    navigator.storage?.persist?.().catch(() => {});
     window.dispatchEvent(
       new CustomEvent("pc_auth_change", { detail: { user: payload.user } }),
     );

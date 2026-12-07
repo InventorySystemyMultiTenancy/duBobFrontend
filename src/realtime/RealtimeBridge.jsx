@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
+import { useLocation } from "react-router-dom";
 import {
   getDesktopNotificationsEnabled,
   showDesktopNotification,
@@ -11,6 +12,10 @@ import { incrementStaffUnreadCount } from "../lib/staffAlertsStore.js";
 import { appendWaiterCall } from "../lib/waiterCallsStore.js";
 import { getOrderStatusLabel } from "../lib/orderStatus.js";
 import { orderNumber } from "../lib/orderNumber.js";
+import { setRealtimeStatus, useRealtimeStatus } from "../lib/realtimeStatus.js";
+
+// Telas fixas que mostram o próprio indicador "ao vivo / sem conexão".
+const SCREENS_WITH_OWN_STATUS = ["/cozinha", "/cozinha-delivery", "/tv"];
 
 const STAFF_ROLES = new Set([
   "ADMIN",
@@ -30,6 +35,7 @@ function getSocketUrl() {
 }
 
 function invalidateAdminQueries(queryClient) {
+  queryClient.invalidateQueries({ queryKey: ["tv-orders"] });
   queryClient.invalidateQueries({ queryKey: ["admin-orders-preview"] });
   queryClient.invalidateQueries({ queryKey: ["admin-sales-analytics"] });
   queryClient.invalidateQueries({ queryKey: ["caixa-pending-payments"] });
@@ -91,7 +97,8 @@ function ConnectionBadge({ status }) {
 export default function RealtimeBridge() {
   const queryClient = useQueryClient();
   const { token, user, isAuthenticated } = useAuth();
-  const [connectionStatus, setConnectionStatus] = useState("connecting");
+  const { pathname } = useLocation();
+  const connectionStatus = useRealtimeStatus();
   const hasConnectedRef = useRef(false);
   const disconnectToastShownRef = useRef(false);
 
@@ -99,8 +106,11 @@ export default function RealtimeBridge() {
     if (!isAuthenticated || !token || !user) {
       hasConnectedRef.current = false;
       disconnectToastShownRef.current = false;
+      setRealtimeStatus("disconnected");
       return undefined;
     }
+
+    setRealtimeStatus("connecting");
 
     const socket = io(getSocketUrl(), {
       auth: {
@@ -116,6 +126,11 @@ export default function RealtimeBridge() {
     const onOrderCreated = (payload) => {
       if (user.role === "CLIENTE") {
         queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+        return;
+      }
+
+      if (user.role === "TV") {
+        queryClient.invalidateQueries({ queryKey: ["tv-orders"] });
         return;
       }
 
@@ -155,6 +170,11 @@ export default function RealtimeBridge() {
             `Seu pedido agora está: ${getOrderStatusLabel(payload)}`,
           );
         }
+        return;
+      }
+
+      if (user.role === "TV") {
+        queryClient.invalidateQueries({ queryKey: ["tv-orders"] });
         return;
       }
 
@@ -217,7 +237,13 @@ export default function RealtimeBridge() {
     };
 
     const onConnect = () => {
-      setConnectionStatus("connected");
+      setRealtimeStatus("connected");
+
+      if (hasConnectedRef.current) {
+        // Pode ter perdido eventos enquanto estava fora: busca tudo de novo.
+        queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
+        queryClient.invalidateQueries({ queryKey: ["tv-orders"] });
+      }
 
       if (hasConnectedRef.current && disconnectToastShownRef.current) {
         dispatchRealtimeEvent("pc:realtime-reconnected", { role: user.role });
@@ -229,7 +255,7 @@ export default function RealtimeBridge() {
     };
 
     const onDisconnect = () => {
-      setConnectionStatus("disconnected");
+      setRealtimeStatus("disconnected");
 
       if (hasConnectedRef.current && !disconnectToastShownRef.current) {
         toast.error(
@@ -240,7 +266,7 @@ export default function RealtimeBridge() {
     };
 
     const onConnectError = () => {
-      setConnectionStatus("disconnected");
+      setRealtimeStatus("disconnected");
     };
 
     socket.on("connect", onConnect);
@@ -267,7 +293,7 @@ export default function RealtimeBridge() {
     };
   }, [isAuthenticated, queryClient, token, user]);
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || SCREENS_WITH_OWN_STATUS.includes(pathname)) {
     return null;
   }
 
