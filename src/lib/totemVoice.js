@@ -144,10 +144,9 @@ export function spokenPrice(value) {
 }
 
 export function spokenSize(size, { withPrice = true } = {}) {
+  // Só o tamanho, sem os ml.
   const letter = SIZE_LETTERS[size.label] ?? size.label;
-  // Fala as letras "ml" (a voz leria "ml" como "mililitros")
-  const ml = String(size.ml ?? "").replace(/\s*ml\b/i, " eme éle");
-  return withPrice ? `${letter}, ${ml}, ${spokenPrice(size.price)}` : `${letter}, ${ml}`;
+  return withPrice ? `${letter}, ${spokenPrice(size.price)}` : letter;
 }
 
 // Nomes cadastrados sem acento, para a voz pronunciar certo.
@@ -161,7 +160,7 @@ export function spokenList(items) {
   return `${fixed.slice(0, -1).join(", ")} ou ${fixed[fixed.length - 1]}`;
 }
 
-// "Milk Shake - Morango M (400 ml)" -> "Milk Shake, Morango, eme, 400 eme éle"
+// "Milk Shake - Morango M (400 ml)" -> "Milk Shake, Morango, eme" (sem os ml)
 function spokenItemName(name) {
   const fixed = SPOKEN_FIXES.reduce(
     (text, [from, to]) => text.replace(from, to),
@@ -170,9 +169,8 @@ function spokenItemName(name) {
   return fixed
     .replace(/\s+-\s+/g, ", ")
     .replace(
-      /\s+(MG|P|M|G)\s*\((\d+)\s*ml\)/i,
-      (_, letter, ml) =>
-        `, ${SIZE_LETTERS[letter.toUpperCase()] ?? letter}, ${ml} eme éle`,
+      /\s+(MG|P|M|G)\s*\(\d+\s*ml\)/i,
+      (_, letter) => `, ${SIZE_LETTERS[letter.toUpperCase()] ?? letter}`,
     );
 }
 

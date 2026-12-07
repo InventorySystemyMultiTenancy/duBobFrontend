@@ -1044,7 +1044,8 @@ function GuidedMenu({
     });
   };
 
-  const sizeHint = (size) => (size ? `${size.label} - ${size.ml}` : "");
+  // Só a letra do tamanho (sem ml), na tela e na fala.
+  const sizeHint = (size) => (size ? size.label : "");
 
   const totemMenuSections = [
     {
@@ -1461,7 +1462,6 @@ function GuidedMenu({
                       big={big}
                       fill
                       title={size.label}
-                      detail={size.ml}
                       selected={selectedMilkshakeSize?.id === size.id}
                       disabled={!isProductReady}
                       onClick={() => pickMilkshakeSize(size)}
@@ -1586,7 +1586,6 @@ function GuidedMenu({
                       big={big}
                       fill
                       title={size.label}
-                      detail={size.ml}
                       selected={selectedAcaiSize?.id === size.id}
                       onClick={() => pickAcaiSize(size)}
                     />
