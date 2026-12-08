@@ -46,7 +46,6 @@ import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
 
 const PAY_METHODS = [
   { value: "PIX", label: "Pix" },
-  { value: "DINHEIRO", label: "Dinheiro" },
   { value: "CREDITO", label: "Crédito" },
   { value: "DEBITO", label: "Débito" },
 ];

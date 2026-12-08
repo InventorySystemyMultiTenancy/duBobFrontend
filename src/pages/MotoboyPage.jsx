@@ -198,6 +198,8 @@ function MotoboyPage() {
         "Sim, marcar como pago",
       ),
       cancelButtonText: t("BTN_CANCEL", "Cancelar"),
+      // Delivery não aceita dinheiro
+      allowCash: false,
     });
 
     if (!paymentMethod) {

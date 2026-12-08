@@ -12,12 +12,15 @@ export async function askPaymentMethod({
   text = "Escolha como o cliente pagou.",
   confirmButtonText = "Confirmar pagamento",
   cancelButtonText = "Cancelar",
+  allowCash = true,
 } = {}) {
+  const inputOptions = { ...PAYMENT_METHOD_OPTIONS };
+  if (!allowCash) delete inputOptions.DINHEIRO;
   const result = await Swal.fire({
     title,
     text,
     input: "radio",
-    inputOptions: PAYMENT_METHOD_OPTIONS,
+    inputOptions,
     inputValidator: (value) =>
       value ? undefined : "Selecione crédito, débito ou Pix.",
     showCancelButton: true,
