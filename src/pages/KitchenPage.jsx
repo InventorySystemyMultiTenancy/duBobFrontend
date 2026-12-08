@@ -1252,6 +1252,9 @@ function KitchenPage() {
     ].sort((a, b) => compareOrdersByUrgency(a, b, currentNow));
   }, [currentNow, getColumnOrders, isPreparationOnlyKitchen]);
 
+  // Uma etapa só (cozinha delivery): sem título de coluna, os pedidos lado a lado
+  const singleColumn = visibleColumns.length === 1;
+
   // Quadro por etapa (mesmo layout da cozinha delivery e do totem)
   const board = (
     <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:scroll-px-6 sm:px-6">
@@ -1286,7 +1289,7 @@ function KitchenPage() {
               handleDragEnd();
             }}
             id={`kitchen-col-${col.key}`}
-            className={`flex w-[88vw] max-w-[28rem] shrink-0 snap-start flex-col rounded-3xl bg-white/60 p-3 ring-1 transition-all duration-200 sm:w-auto sm:max-w-none sm:flex-1 ${
+            className={singleColumn ? "flex w-full flex-col" : `flex w-[88vw] max-w-[28rem] shrink-0 snap-start flex-col rounded-3xl bg-white/60 p-3 ring-1 transition-all duration-200 sm:w-auto sm:max-w-none sm:flex-1 ${
               largeBoard ? "sm:min-w-[24rem]" : "sm:min-w-[22rem]"
             } ${
               isDropActive
@@ -1296,6 +1299,7 @@ function KitchenPage() {
                   : "ring-primary/5"
             }`}
           >
+            {!singleColumn && (
             <div className="mb-3 flex items-center justify-between px-1">
               <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-primary">
                 <span
@@ -1308,6 +1312,7 @@ function KitchenPage() {
                 {stageOrders.length}
               </span>
             </div>
+            )}
 
             {isDropActive ? (
               <div className="mb-3 rounded-2xl border border-secondary/50 bg-gold/10 px-3 py-2 text-center text-xs font-semibold text-primary">
@@ -1323,9 +1328,11 @@ function KitchenPage() {
 
             <div
               className={
-                twoUpColumns
-                  ? "grid items-start gap-3 2xl:grid-cols-2"
-                  : "space-y-3"
+                singleColumn
+                  ? "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
+                  : twoUpColumns
+                    ? "grid items-start gap-3 2xl:grid-cols-2"
+                    : "space-y-3"
               }
             >
               {stageOrders.length === 0 ? (
@@ -1383,7 +1390,11 @@ function KitchenPage() {
     </div>
   );
 
-  if (isPreparationOnlyKitchen) {
+  // Cozinha normal e cozinha delivery: só os pedidos, sem etapas
+  if (isPreparationOnlyKitchen || isDeliveryKitchenUser) {
+    const simpleCount = isPreparationOnlyKitchen
+      ? kitchenPreparationOrders.length
+      : getColumnOrders("PREPARANDO").length;
     return (
       <main className="min-h-screen text-gray-900">
         <header className="sticky top-0 z-30 bg-primary text-white shadow-lg">
@@ -1397,11 +1408,11 @@ function KitchenPage() {
               />
               <div>
                 <h1 className="font-display text-xl font-bold leading-tight sm:text-2xl">
-                  {t("KITCHEN_TITLE", "Cozinha")}
+                  {isDeliveryKitchenUser ? "Cozinha Delivery" : t("KITCHEN_TITLE", "Cozinha")}
                 </h1>
                 <p className="text-xs font-bold text-gold">
-                  {kitchenPreparationOrders.length}{" "}
-                  {kitchenPreparationOrders.length === 1
+                  {simpleCount}{" "}
+                  {simpleCount === 1
                     ? "pedido na cozinha"
                     : "pedidos na cozinha"}
                 </p>
@@ -1423,7 +1434,7 @@ function KitchenPage() {
         <div className="p-4 sm:p-6">
         {!isLoading && !isError && (
           <>
-            {kitchenPreparationOrders.length === 0 ? (
+            {simpleCount === 0 ? (
               <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-center">
                 <div className="rounded-[2rem] border-2 border-dashed border-primary/20 bg-white/70 px-6 py-10 sm:px-10">
                   <p className="font-display text-3xl font-bold text-primary sm:text-5xl">
