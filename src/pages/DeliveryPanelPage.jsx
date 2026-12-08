@@ -16,7 +16,6 @@ import {
   formatPhone,
   getCustomerPhone,
   getExtraNotes,
-  getIfoodNumber,
   getItemDetails,
   getItemName,
   getOrderKind,
@@ -216,9 +215,6 @@ function NewOrderCard({ order, now, onAccept, accepting, onRefuse, refusing }) {
       <header className="flex flex-wrap items-center justify-between gap-2 bg-primary/5 px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="font-display text-3xl font-black text-primary">{orderNumber(order)}</span>
-          {ifood && getIfoodNumber(order) && (
-            <span className="text-sm font-bold text-red-700">iFood #{getIfoodNumber(order)}</span>
-          )}
           <KindChip order={order} />
         </div>
         <div className="flex items-center gap-2">

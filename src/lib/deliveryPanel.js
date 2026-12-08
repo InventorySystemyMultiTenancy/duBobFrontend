@@ -3,7 +3,7 @@
 // para a entrega) ou recusa com o motivo.
 import { parseItemNotes } from "./itemNotes.js";
 import { getCustomerName, isCounterOrder, isIfoodOrder } from "./orderCustomer.js";
-import { orderNumber } from "./orderNumber.js";
+import { orderNumber, ifoodDisplayNumber } from "./orderNumber.js";
 
 function isTotemOrder(order) {
   return (
@@ -89,9 +89,7 @@ export function getReference(order) {
 }
 
 export function getIfoodNumber(order) {
-  if (order?.externalDisplayId) return order.externalDisplayId;
-  const match = String(order?.notes || "").match(/^Pedido iFood #([^|]+)/);
-  return match ? match[1].trim() : "";
+  return ifoodDisplayNumber(order);
 }
 
 // Tipo do pedido para quem atende e para o papel da entrega
@@ -241,7 +239,7 @@ export function buildDeliveryReceiptHtml(order, { logo = null } = {}) {
   <div class="center">
     ${logo ? `<img class="logo" src="${logo}" alt="Dubob">` : `<div class="brand">DUBOB</div>`}
     <div class="number">${escapeHtml(orderNumber(order))}</div>
-    ${ifoodNumber ? `<p class="big">iFood #${escapeHtml(ifoodNumber)}</p>` : ""}
+    ${ifoodNumber ? `<p class="big">Pedido iFood</p>` : ""}
     <p>${escapeHtml(when)}</p>
     <div class="kind">${escapeHtml(getOrderKind(order))}</div>
   </div>
