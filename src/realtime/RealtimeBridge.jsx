@@ -36,11 +36,33 @@ function getSocketUrl() {
 }
 
 function invalidateAdminQueries(queryClient) {
-  queryClient.invalidateQueries({ queryKey: ["tv-orders"] });
-  queryClient.invalidateQueries({ queryKey: ["admin-orders-preview"] });
-  queryClient.invalidateQueries({ queryKey: ["admin-sales-analytics"] });
-  queryClient.invalidateQueries({ queryKey: ["caixa-pending-payments"] });
+  for (const key of [
+    "tv-orders",
+    "admin-orders-preview",
+    "admin-sales-analytics",
+    "caixa-pending-payments",
+    "admin-order-history",
+    "atendente-orders",
+    "atendente-mesa-orders",
+    "atendente-mesa-open-totals",
+    "comanda-orders",
+    "comandas-open-totals",
+  ]) {
+    queryClient.invalidateQueries({ queryKey: [key] });
+  }
 }
+
+// Quem é avisado (som, toast, notificação) de cada pedido novo. Pedido do
+// delivery só chega à cozinha delivery depois de aceito no painel.
+const NEW_ORDER_ALERT = {
+  ADMIN: ["LOJA", "DELIVERY"],
+  FUNCIONARIO: ["LOJA", "DELIVERY"],
+  ATENDENTE: ["LOJA"],
+  COZINHA: ["LOJA"],
+  PAINEL_DELIVERY: ["DELIVERY"],
+  COZINHA_DELIVERY: [],
+};
+const WAITER_CALL_ROLES = new Set(["ADMIN", "FUNCIONARIO", "ATENDENTE"]);
 
 function dispatchRealtimeEvent(eventName, payload) {
   window.dispatchEvent(
@@ -144,6 +166,9 @@ export default function RealtimeBridge() {
       if (STAFF_ROLES.has(user.role)) {
         queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
         invalidateAdminQueries(queryClient);
+        // Evento antigo (sem o tipo): avisa como antes
+        const alerta = NEW_ORDER_ALERT[user.role] ?? [];
+        if (payload?.kind && !alerta.includes(payload.kind)) return;
         incrementStaffUnreadCount();
         dispatchRealtimeEvent("pc:order-created", payload);
         if (getDesktopNotificationsEnabled()) {
@@ -203,10 +228,14 @@ export default function RealtimeBridge() {
       }
     };
 
-    // Pedido mudou sem trocar status (ex.: cliente do iFood pediu cancelamento)
-    const onOrderUpdated = () => {
-      if (STAFF_ROLES.has(user.role)) {
-        queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
+    // Pedido mudou sem trocar status (ex.: cliente do iFood pediu cancelamento,
+    // painel aceitou o pedido)
+    const onOrderUpdated = (payload) => {
+      if (!STAFF_ROLES.has(user.role)) return;
+      queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
+      // Aceito no painel: para a cozinha delivery é um pedido novo (som e destaque)
+      if (payload?.aceito && user.role === "COZINHA_DELIVERY") {
+        dispatchRealtimeEvent("pc:order-created", payload);
       }
     };
 
@@ -215,7 +244,7 @@ export default function RealtimeBridge() {
     };
 
     const onChamarGarcom = (payload) => {
-      if (!STAFF_ROLES.has(user.role)) {
+      if (!WAITER_CALL_ROLES.has(user.role)) {
         return;
       }
 

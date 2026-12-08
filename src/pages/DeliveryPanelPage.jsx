@@ -10,6 +10,7 @@ import { useKioskScreen } from "../lib/useKioskScreen.js";
 import { playKitchenAlertTone } from "../lib/playKitchenAlertTone.js";
 import { orderNumber } from "../lib/orderNumber.js";
 import { getOrderStatusLabel } from "../lib/orderStatus.js";
+import { getRoleHome } from "../lib/roleHome.js";
 import { getCustomerName, isIfoodOrder } from "../lib/orderCustomer.js";
 import {
   formatPhone,
@@ -481,7 +482,7 @@ export default function DeliveryPanelPage() {
             <FullscreenButton kiosk={kiosk} />
             <button
               type="button"
-              onClick={isPanelUser ? logout : () => navigate("/admin")}
+              onClick={isPanelUser ? logout : () => navigate(getRoleHome(user))}
               className="ui-btn ui-btn-sm ui-btn-on-dark"
             >
               {isPanelUser ? "Sair" : "Voltar"}

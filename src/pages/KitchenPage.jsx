@@ -30,6 +30,7 @@ import { getCustomerName, isCounterOrder, isIfoodOrder } from "../lib/orderCusto
 import IfoodOrderPanel from "../components/IfoodOrderPanel.jsx";
 import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
 import { isAwaitingAcceptance } from "../lib/deliveryPanel.js";
+import { getRoleHome } from "../lib/roleHome.js";
 import {
   ConnectionLostBanner,
   FullscreenButton,
@@ -470,7 +471,7 @@ function OrderCard({
           >
             {formatOrderTime(order.createdAt, now)}
           </p>
-          {/* Número do pedido (1 a 1000) em destaque: é por ele que se chama o cliente */}
+          {/* Número do pedido (loja 1–99, delivery 200–299) em destaque: é por ele que se chama o cliente */}
           <p className="mt-1 font-display text-xl font-black leading-none text-secondary">
             {orderCode}
           </p>
@@ -742,8 +743,10 @@ function KitchenPage() {
   const kiosk = useKioskScreen({ auto: isKitchenUser });
   const realtimeStatus = useRealtimeStatus();
   // Admin abrindo a cozinha normal vê o mesmo que a cozinha: só o preparo
-  const isAdminOnKitchen =
-    user?.role === "ADMIN" && location.pathname === "/cozinha";
+  const isManager = user?.role === "ADMIN" || user?.role === "FUNCIONARIO";
+  const isAdminOnKitchen = isManager && location.pathname === "/cozinha";
+  const isAdminOnDeliveryKitchen =
+    isManager && location.pathname === "/cozinha-delivery";
   const isPreparationOnlyKitchen = isNormalKitchenUser || isAdminOnKitchen;
   const canLoadMotoboys = [
     "ADMIN",
@@ -832,7 +835,7 @@ function KitchenPage() {
       navigate(-1);
       return;
     }
-    navigate("/dashboard");
+    navigate(getRoleHome(user));
   };
 
   const handleClearAlerts = () => {
@@ -973,8 +976,11 @@ function KitchenPage() {
       queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
       toast.success(t("KITCHEN_STATUS_UPDATED", "Status atualizado"));
     },
-    onError: () =>
-      toast.error(t("KITCHEN_STATUS_ERROR", "Falha ao atualizar status")),
+    onError: (err) =>
+      toast.error(
+        err?.response?.data?.error?.message ?? err?.response?.data?.message ??
+          t("KITCHEN_STATUS_ERROR", "Falha ao atualizar status"),
+      ),
   });
 
   const { data: motoboys = [] } = useQuery({
@@ -991,7 +997,7 @@ function KitchenPage() {
     const roleFiltered =
       user?.role === "MOTOBOY"
         ? orders.filter((o) => o.assignedMotoboyId === user.id)
-        : isDeliveryKitchenUser
+        : isDeliveryKitchenUser || isAdminOnDeliveryKitchen
           ? orders.filter(isDeliveryOrPickupOrder)
           : isPreparationOnlyKitchen
             ? orders.filter(isLocalKitchenOrder)
@@ -1006,7 +1012,7 @@ function KitchenPage() {
         items: getKitchenItems(order),
       }))
       .filter(hasKitchenItems);
-  }, [isDeliveryKitchenUser, isPreparationOnlyKitchen, orders, user]);
+  }, [isAdminOnDeliveryKitchen, isDeliveryKitchenUser, isPreparationOnlyKitchen, orders, user]);
 
   const {
     mutate: assignMotoboy,
@@ -1020,8 +1026,11 @@ function KitchenPage() {
       queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
       toast.success(t("KITCHEN_MOTOBOY_ASSIGNED", "Motoboy atribuído"));
     },
-    onError: () =>
-      toast.error(t("KITCHEN_MOTOBOY_ERROR", "Falha ao atribuir motoboy")),
+    onError: (err) =>
+      toast.error(
+        err?.response?.data?.error?.message ?? err?.response?.data?.message ??
+          t("KITCHEN_MOTOBOY_ERROR", "Falha ao atribuir motoboy"),
+      ),
   });
 
   const {
@@ -1039,7 +1048,7 @@ function KitchenPage() {
       );
     },
     onError: (err) => {
-      const msg = err.response?.data?.message ?? "Código inválido";
+      const msg = err?.response?.data?.error?.message ?? err?.response?.data?.message ?? "Código inválido";
       toast.error(msg);
     },
   });
@@ -1050,7 +1059,10 @@ function KitchenPage() {
     isPending: isCancelling,
   } = useMutation({
     mutationFn: async ({ orderId, motivo }) => {
-      const res = await api.patch(`/orders/${orderId}/cancel`, { motivo });
+      const res = await api.patch(`/orders/${orderId}/cancel`, {
+        motivo,
+        avisarCliente: true,
+      });
       return res.data;
     },
     onSuccess: (res) => {

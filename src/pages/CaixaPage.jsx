@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isDeliveryPanelOrder } from "../lib/deliveryPanel.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -33,8 +34,8 @@ const PAYMENT_METHOD_LABEL = {
 // Entrega/retirada/totem só vão para a cozinha depois de pagos
 function canReleaseToKitchen(order) {
   return (
-    // Aceito no Painel Delivery já está na cozinha
-    !order.externalPayload?.aceite &&
+    // Site e iFood: quem libera é o Painel Delivery
+    !isDeliveryPanelOrder(order) &&
     !order.mesaId &&
     !order.comandaId &&
     order.paymentMethod !== "PAGAR_DEPOIS" &&

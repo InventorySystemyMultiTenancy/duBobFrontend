@@ -16,7 +16,15 @@ import { useKioskScreen } from "../lib/useKioskScreen.js";
 // esperando o cliente: na TV ela também aparece como pronta.
 function getTvStatus(order) {
   if (order.status === "PREPARANDO") return "PREPARANDO";
-  if (order.status === "PRONTO") return "PRONTO";
+  if (order.status === "PRONTO") {
+    const isDelivery =
+      !order.isPickup &&
+      !order.mesaId &&
+      !order.comandaId &&
+      !isCounterOrder(order) &&
+      !String(order.notes ?? "").includes("Totem");
+    return isDelivery ? null : "PRONTO";
+  }
   if (order.status === "SAIU_PARA_ENTREGA" && order.isPickup) return "PRONTO";
   return null;
 }

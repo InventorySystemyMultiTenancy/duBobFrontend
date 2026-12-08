@@ -177,7 +177,7 @@ function AppRoutes() {
         <Route
           element={
             <PrivateRoute
-              allowedRoles={["PAINEL_DELIVERY", "ADMIN", "FUNCIONARIO", "ATENDENTE"]}
+              allowedRoles={["PAINEL_DELIVERY", "ADMIN", "FUNCIONARIO"]}
             />
           }
         >

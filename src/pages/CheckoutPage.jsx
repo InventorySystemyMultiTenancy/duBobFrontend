@@ -113,7 +113,7 @@ function CheckoutPage() {
     isTotemMode ? getTotemPendingOrder() : null,
   );
   const [paidTotemOrder, setPaidTotemOrder] = useState(null);
-  // Número de 1 a 1000 do pedido em espera (vem da consulta do pagamento)
+  // Número curto do pedido em espera (vem da consulta do pagamento)
   const [waitingOrderNumber, setWaitingOrderNumber] = useState(null);
   // Totem: escolheu pagar em dinheiro, o pedido espera no caixa
   const [cashTotemOrder, setCashTotemOrder] = useState(null);

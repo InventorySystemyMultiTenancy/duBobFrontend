@@ -174,6 +174,7 @@ function MotoboyPage() {
       refetch();
     } catch (error) {
       const message =
+        error?.response?.data?.error?.message ??
         error?.response?.data?.message ??
         t(
           "MOTOBOY_DELIVERY_CONFIRM_ERROR",
@@ -213,6 +214,7 @@ function MotoboyPage() {
       refetch();
     } catch (error) {
       const message =
+        error?.response?.data?.error?.message ??
         error?.response?.data?.message ??
         t(
           "MOTOBOY_PAYMENT_CONFIRM_ERROR",
