@@ -747,11 +747,11 @@ function KitchenPage() {
   const isAdminOnKitchen = isManager && location.pathname === "/cozinha";
   const isAdminOnDeliveryKitchen =
     isManager && location.pathname === "/cozinha-delivery";
+  const isDeliveryBoard = isDeliveryKitchenUser || isAdminOnDeliveryKitchen;
   const isPreparationOnlyKitchen = isNormalKitchenUser || isAdminOnKitchen;
   const canLoadMotoboys = [
     "ADMIN",
     "FUNCIONARIO",
-    "COZINHA",
     "COZINHA_DELIVERY",
   ].includes(user?.role);
   const { data: products = [] } = useQuery({
@@ -1120,9 +1120,16 @@ function KitchenPage() {
           (o) => o.status === "SAIU_PARA_ENTREGA" && !!o.mesaId,
         );
       }
+      // Cozinha delivery não tem "Recebido": pedido aceito ainda nessa etapa
+      // aparece em "Preparando" (o botão do card leva para preparo)
+      if (columnKey === "PREPARANDO" && isDeliveryBoard) {
+        return visibleOrders.filter(
+          (o) => o.status === "PREPARANDO" || o.status === "RECEBIDO",
+        );
+      }
       return visibleOrders.filter((o) => o.status === columnKey);
     },
-    [visibleOrders],
+    [isDeliveryBoard, visibleOrders],
   );
 
   const stageCounts = useMemo(
@@ -1188,8 +1195,11 @@ function KitchenPage() {
   const visibleColumnKeys = isPreparationOnlyKitchen
     ? ["RECEBIDO", "PREPARANDO"]
     : isDeliveryKitchenUser
-      ? // Pedido que saiu para entrega fica só com o motoboy e o admin
-        ["RECEBIDO", "PREPARANDO", "PRONTO", "RETIRADA_PRONTA"]
+      ? // Só o preparo: aceite, "motoboy pegou" e "cliente retirou" são
+        // no Painel Delivery
+        ["PREPARANDO"]
+      : isAdminOnDeliveryKitchen
+        ? ["PREPARANDO", "PRONTO", "SAIU_PARA_ENTREGA", "RETIRADA_PRONTA"]
       : user?.role === "ATENDENTE"
         ? ["LEVAR_PARA_MESA"]
         : user?.role === "FUNCIONARIO"

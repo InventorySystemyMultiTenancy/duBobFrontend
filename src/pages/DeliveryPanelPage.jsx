@@ -285,15 +285,85 @@ function NewOrderCard({ order, now, onAccept, accepting, onRefuse, refusing }) {
   );
 }
 
-function ActiveOrderCard({ order, onSetPayment, settingPayment, onCancel, cancelling }) {
+// Pronto para sair: entrega própria no "Pronto" ou retirada pronta (o
+// entregador do iFood também retira no balcão)
+function isReadyToLeave(order) {
+  if (order.isPickup) return order.status === "PRONTO" || order.status === "SAIU_PARA_ENTREGA";
+  return order.status === "PRONTO";
+}
+
+const EXTERNAL_MOTOBOY = "EXTERNO";
+
+function DispatchBox({ order, motoboys, onDispatch, busy }) {
+  const [motoboyId, setMotoboyId] = useState(EXTERNAL_MOTOBOY);
+  const ifoodCourier = isIfoodOrder(order) && getOrderKind(order) === "Entregador do iFood";
+
+  if (order.isPickup) {
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onDispatch({ order, action: "RETIROU" })}
+        className="ui-btn ui-btn-success w-full"
+      >
+        {busy ? "Salvando..." : ifoodCourier ? "✓ Entregador do iFood pegou" : "✓ Cliente retirou"}
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        value={motoboyId}
+        onChange={(event) => setMotoboyId(event.target.value)}
+        disabled={busy}
+        className="ui-input min-w-0 flex-1"
+        aria-label="Motoboy"
+      >
+        <option value={EXTERNAL_MOTOBOY}>Motoboy de fora</option>
+        {motoboys.map((motoboy) => (
+          <option key={motoboy.id} value={motoboy.id}>
+            {motoboy.name}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onDispatch({ order, action: "SAIU", motoboyId })}
+        className="ui-btn ui-btn-success"
+      >
+        {busy ? "Salvando..." : "🛵 Motoboy pegou"}
+      </button>
+    </div>
+  );
+}
+
+function ActiveOrderCard({
+  order,
+  onSetPayment,
+  settingPayment,
+  onCancel,
+  cancelling,
+  motoboys,
+  onDispatch,
+  dispatching,
+}) {
   const [open, setOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const ifood = isIfoodOrder(order);
+  const ready = isReadyToLeave(order);
   const statusLabel =
-    order.status === "RECEBIDO" ? "Aceito · aguardando a cozinha" : getOrderStatusLabel(order);
+    order.status === "RECEBIDO"
+      ? "Aceito · aguardando a cozinha"
+      : ready
+        ? order.isPickup
+          ? "Pronto · esperando retirar"
+          : "Pronto · esperando o motoboy"
+        : getOrderStatusLabel(order);
 
   return (
-    <article className="ui-card p-3">
+    <article className={`ui-card p-3 ${ready ? "border-2 border-green-500" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-3 text-left">
           <span className="font-display text-2xl font-black text-primary">{orderNumber(order)}</span>
@@ -323,6 +393,12 @@ function ActiveOrderCard({ order, onSetPayment, settingPayment, onCancel, cancel
           {open ? "Esconder" : "Ver pedido"}
         </button>
       </div>
+
+      {ready && (
+        <div className="mt-3">
+          <DispatchBox order={order} motoboys={motoboys} onDispatch={onDispatch} busy={dispatching} />
+        </div>
+      )}
 
       {paying && (
         <div className="mt-3 rounded-2xl bg-green-50 p-3 ring-1 ring-green-200">
@@ -389,10 +465,32 @@ export default function DeliveryPanelPage() {
     [orders],
   );
   const newOrders = useMemo(() => panelOrders.filter(isAwaitingAcceptance), [panelOrders]);
-  const activeOrders = useMemo(
-    () => panelOrders.filter((order) => !isAwaitingAcceptance(order)).reverse(),
+  const acceptedOrders = useMemo(
+    () => panelOrders.filter((order) => !isAwaitingAcceptance(order)),
     [panelOrders],
   );
+  // Prontos para sair primeiro (o mais antigo em cima), depois o resto
+  const readyOrders = useMemo(() => acceptedOrders.filter(isReadyToLeave), [acceptedOrders]);
+  const activeOrders = useMemo(
+    () => acceptedOrders.filter((order) => !isReadyToLeave(order)).reverse(),
+    [acceptedOrders],
+  );
+
+  const { data: motoboys = [] } = useQuery({
+    queryKey: ["admin-motoboys"],
+    queryFn: async () => (await api.get("/admin/motoboys")).data?.data ?? [],
+    staleTime: 60_000,
+  });
+
+  // Aviso quando um pedido fica pronto
+  const readyKey = readyOrders.map((order) => order.id).join(",");
+  const [seenReady, setSeenReady] = useState(readyKey);
+  useEffect(() => {
+    const before = new Set(seenReady.split(",").filter(Boolean));
+    if (readyOrders.some((order) => !before.has(order.id))) playKitchenAlertTone("new-order");
+    if (readyKey !== seenReady) setSeenReady(readyKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readyKey]);
 
   // Toca enquanto houver pedido esperando (a cada 30 s e quando chega um novo)
   const waitingKey = newOrders.map((order) => order.id).join(",");
@@ -442,6 +540,37 @@ export default function DeliveryPanelPage() {
     },
     onError: (error) =>
       toast.error(errorMessage(error, "Não foi possível cancelar o pedido."), { duration: 10000 }),
+  });
+
+  // Motoboy pegou (entrega) ou cliente/entregador do iFood retirou
+  const dispatch = useMutation({
+    mutationFn: async ({ order, action, motoboyId }) => {
+      const setStatus = (status) => api.patch(`/orders/${order.id}/status`, { status });
+      if (action === "RETIROU") {
+        if (order.status === "PRONTO") await setStatus("SAIU_PARA_ENTREGA");
+        await setStatus("ENTREGUE");
+        return;
+      }
+      if (motoboyId && motoboyId !== EXTERNAL_MOTOBOY) {
+        await api.patch(`/orders/${order.id}/assign-motoboy`, { motoboyId });
+      }
+      await setStatus("SAIU_PARA_ENTREGA");
+    },
+    onSuccess: (_data, { order, action, motoboyId }) => {
+      const motoboy = motoboys.find((item) => item.id === motoboyId);
+      toast.success(
+        action === "RETIROU"
+          ? `Pedido ${orderNumber(order)} entregue.`
+          : motoboy
+            ? `Pedido ${orderNumber(order)} saiu com ${motoboy.name}.`
+            : `Pedido ${orderNumber(order)} saiu para entrega.`,
+      );
+      refresh();
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, "Não foi possível atualizar o pedido."), { duration: 8000 });
+      refresh();
+    },
   });
 
   const setPayment = useMutation({
@@ -518,6 +647,28 @@ export default function DeliveryPanelPage() {
         </section>
 
         <section>
+          {readyOrders.length > 0 && (
+            <div className="mb-6">
+              <h2 className="mb-3 font-display text-2xl font-bold text-green-700">
+                Prontos para sair ({readyOrders.length})
+              </h2>
+              <div className="space-y-3">
+                {readyOrders.map((order) => (
+                  <ActiveOrderCard
+                    key={order.id}
+                    order={order}
+                    onSetPayment={setPayment.mutate}
+                    settingPayment={setPayment.isPending && setPayment.variables?.orderId === order.id}
+                    onCancel={({ orderId, motivo }) => cancel.mutate({ orderId, motivo, avisarCliente: true })}
+                    cancelling={cancel.isPending && cancel.variables?.orderId === order.id}
+                    motoboys={motoboys}
+                    onDispatch={dispatch.mutate}
+                    dispatching={dispatch.isPending && dispatch.variables?.order?.id === order.id}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           <h2 className="mb-3 font-display text-2xl font-bold text-primary">
             Em andamento {activeOrders.length > 0 && `(${activeOrders.length})`}
           </h2>

@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#EAF9FF",
   "theme_color": "#5B0638",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "icons": [
     {
       "src": "/LogoDuBob.png",
