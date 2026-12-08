@@ -268,8 +268,9 @@ function PaymentsList({ hasPos }) {
                   </span>
                 ) : isApproved ? (
                   <span className="text-amber-600">
-                    Sem pedido: nenhum pedido pendente com esse valor (ou mais de
-                    um). Dê baixa manual no pedido.
+                    Sem pedido:{" "}
+                    {payment.motivo ||
+                      "o sistema ainda vai conferir (a cada minuto). Se continuar assim, dê baixa manual no pedido."}
                   </span>
                 ) : null}
               </p>
