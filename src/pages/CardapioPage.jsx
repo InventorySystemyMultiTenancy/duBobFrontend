@@ -699,7 +699,8 @@ const PRODUCT_STEPS = {
 const READY_STEP = { id: "prontos", label: "Sugestão", title: "Escolha a sugestão da casa" };
 const ACAI_MODE_STEPS = {
   completo: ["tipo", "tamanho", "sabor", "complementos"],
-  sugestao: ["tipo", "tamanho", "prontos"],
+  // Sugestão tem um tamanho só: vai direto para os copos prontos
+  sugestao: ["tipo", "prontos"],
   puro: ["tipo", "tamanho", "complementos"],
 };
 const ACAI_MODE_LABELS = {
@@ -815,7 +816,8 @@ function GuidedMenu({
     if (type === "acai") {
       if (!acaiMode) return false;
       if (stepId === "tamanho") return true;
-      if (stepId === "sabor" || stepId === "prontos") return Boolean(selectedAcaiSize);
+      if (stepId === "prontos") return acaiMode === "sugestao";
+      if (stepId === "sabor") return Boolean(selectedAcaiSize);
       if (acaiMode === "puro") return Boolean(selectedAcaiSize);
       return Boolean(selectedAcaiSize && selectedAcaiFlavor);
     }
@@ -938,7 +940,8 @@ function GuidedMenu({
       setSelectedPremium([]);
     }
     setAcaiMode(mode);
-    setStep("tamanho");
+    if (mode === "sugestao") setSelectedAcaiSize(null);
+    setStep(mode === "sugestao" ? "prontos" : "tamanho");
     scrollTop();
   };
 
@@ -997,12 +1000,10 @@ function GuidedMenu({
   };
 
   // Copos prontos que existem no tamanho escolhido (com o preço dele)
-  const readyCupsForSize = acaiOptions.readyCups
-    .map((cup) => ({
-      cup,
-      size: cup.sizes.find((size) => size.id === selectedAcaiSize?.id),
-    }))
-    .filter((entry) => entry.size);
+  // (sem escolher tamanho: cada copo com o tamanho dele)
+  const readyCupsForSize = acaiOptions.readyCups.flatMap((cup) =>
+    cup.sizes.map((size) => ({ cup, size })),
+  );
 
   const pickOffer = (offer) => {
     const itemKey = onAddOffer(offer);
@@ -1010,12 +1011,13 @@ function GuidedMenu({
   };
 
   const pickReadyCup = ({ cup, size }) => {
+    setSelectedAcaiSize(size);
     const itemKey = onAddReady({ cup, size });
     finishItem(itemKey, {
       type: "acai",
       step: "prontos",
       acaiMode: "sugestao",
-      acaiSize: selectedAcaiSize,
+      acaiSize: size,
     });
   };
 
@@ -1127,7 +1129,7 @@ function GuidedMenu({
       : step === "tipo"
         ? "Toque em uma opção."
         : step === "prontos"
-        ? `Copo ${sizeHint(selectedAcaiSize)}. Toque numa sugestão da casa para colocar no carrinho.`
+        ? "Toque numa sugestão da casa para colocar no carrinho."
         : step === "tamanho"
         ? `${ACAI_MODE_LABELS[acaiMode] ?? "Açaí"}. Toque no tamanho.`
         : step === "sabor"
@@ -1162,7 +1164,9 @@ function GuidedMenu({
             value: ACAI_MODE_LABELS[acaiMode] ?? "Açaí",
             active: step === "tipo",
           },
-          { label: "Copo", value: sizeHint(selectedAcaiSize), active: step === "tamanho" },
+          ...(acaiMode === "sugestao"
+            ? []
+            : [{ label: "Copo", value: sizeHint(selectedAcaiSize), active: step === "tamanho" }]),
           ...(acaiMode === "completo" || !acaiMode
             ? [{ label: "Sabor", value: selectedAcaiFlavor, active: step === "sabor" }]
             : []),
@@ -1519,7 +1523,7 @@ function GuidedMenu({
                     <div className={manyOptionsGrid(big)}>
                       {readyCupsForSize.map(({ cup, size }) => (
                         <button
-                          key={cup.id}
+                          key={`${cup.id}-${size.id}`}
                           type="button"
                           disabled={!isProductReady}
                           onClick={() => pickReadyCup({ cup, size })}
@@ -1552,7 +1556,7 @@ function GuidedMenu({
                     </div>
                   ) : (
                     <p className={`rounded-2xl bg-accent/60 p-5 font-bold text-primary/70 ${big ? "text-xl" : "text-sm"}`}>
-                      Não temos sugestão pronta nesse tamanho. Volte e escolha outro tamanho.
+                      Não temos sugestão pronta agora.
                     </p>
                   )}
                 </div>

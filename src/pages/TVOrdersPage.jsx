@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
 import { getCustomerName, isCounterOrder } from "../lib/orderCustomer.js";
@@ -28,6 +28,8 @@ function getTvStatus(order) {
   if (order.status === "SAIU_PARA_ENTREGA" && order.isPickup) return "PRONTO";
   return null;
 }
+
+const READY_VISIBLE_MS = 3 * 60 * 1000;
 
 // Mais que isso não cabe nem em TV grande; o resto fica para a próxima atualização
 const MAX_TILES = 40;
@@ -145,12 +147,25 @@ export default function TVOrdersPage() {
     fetchFailed: isError || isRefetchError,
   });
 
+  // "Pronto" some da TV 3 minutos depois de ficar pronto
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const visibleOrders = useMemo(
     () =>
       orders
-        .filter((order) => getTvStatus(order))
+        .filter((order) => {
+          const tvStatus = getTvStatus(order);
+          if (!tvStatus) return false;
+          if (tvStatus !== "PRONTO") return true;
+          const readyAt = new Date(order.updatedAt ?? order.createdAt).getTime();
+          return now - readyAt < READY_VISIBLE_MS;
+        })
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
-    [orders],
+    [now, orders],
   );
 
   const preparing = visibleOrders.filter(
