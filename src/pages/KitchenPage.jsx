@@ -46,6 +46,7 @@ import {
 } from "../lib/externalMotoboy.js";
 
 const SOUND_STORAGE_KEY = "pc_kitchen_sound_enabled";
+const COMPACT_STORAGE_KEY = "pc_kitchen_compact";
 const NEW_ORDER_HIGHLIGHT_MS = 20000;
 
 const COLUMNS = [
@@ -378,9 +379,13 @@ function OrderCard({
   confirmingDelivery,
   largeMode = false,
   products = [],
+  foldReceived = false,
 }) {
   const { t } = useTranslation();
   const [deliveryCodeInput, setDeliveryCodeInput] = useState("");
+  // Cozinhas sem a etapa "Recebido": o pedido nela vale como "Preparando"
+  // (o botão já leva para a etapa seguinte, passando pelo preparo)
+  const stage = foldReceived && order.status === "RECEBIDO" ? "PREPARANDO" : order.status;
   const needsCodeConfirm =
     order.status === "SAIU_PARA_ENTREGA" &&
     !order.isPickup &&
@@ -388,7 +393,7 @@ function OrderCard({
     !isIfoodOrder(order) &&
     !isExternalMotoboy(order.assignedMotoboyId) &&
     !!onConfirmDelivery;
-  const nextStatus = getNextStageKey(order.status, order);
+  const nextStatus = getNextStageKey(stage, order);
   const hasNext = !!nextStatus && !needsCodeConfirm;
   const eta = getOrderEta(order, now);
   const isPaymentPending = order.paymentStatus === "PENDENTE";
@@ -396,9 +401,9 @@ function OrderCard({
 
   const advanceLabel = advancing
     ? t("KITCHEN_UPDATING", "Atualizando...")
-    : order.mesaId && order.status === "PREPARANDO"
+    : order.mesaId && stage === "PREPARANDO"
       ? t("KITCHEN_ADVANCE_TO_TABLE", "Levar para a Mesa")
-      : order.isPickup && order.status === "PREPARANDO"
+      : order.isPickup && stage === "PREPARANDO"
         ? t("KITCHEN_READY_PICKUP", "Pronto p/ Retirada")
         : order.mesaId && order.status === "PRONTO"
           ? t("KITCHEN_ADVANCE_TO_TABLE", "Levar para a Mesa")
@@ -408,7 +413,7 @@ function OrderCard({
               ? t("KITCHEN_READY_PICKUP", "Pronto p/ Retirada")
               : order.isPickup && order.status === "SAIU_PARA_ENTREGA"
                 ? t("KITCHEN_MARK_PICKED_UP", "Marcar Retirado")
-                : t(`KITCHEN_NEXT_${order.status}`, NEXT_LABEL[order.status]);
+                : t(`KITCHEN_NEXT_${stage}`, NEXT_LABEL[stage]);
 
   const orderCode = orderNumber(order);
   const title = getKitchenOrderTitle(order, t);
@@ -637,7 +642,7 @@ function OrderCard({
         <button
           type="button"
           disabled={advancing}
-          onClick={() => onAdvance(order.id, nextStatus)}
+          onClick={() => onAdvance(order.id, nextStatus, order.status)}
           className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 font-extrabold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300 disabled:opacity-50 ${
             largeMode ? "min-h-16 px-5 py-4 text-2xl" : "min-h-14 px-4 py-3 text-lg"
           }`}
@@ -730,6 +735,94 @@ function OrderCard({
   );
 }
 
+// Modo compacto: só o essencial para caber muitos pedidos; toca para abrir
+function CompactOrderCard({ order, now, isFresh, onOpen }) {
+  const { t } = useTranslation();
+  const eta = getOrderEta(order, now);
+  const items = getKitchenItems(order);
+  const hasAlert =
+    items.some(
+      (item) =>
+        parseItemNotes(item.notes).observation ||
+        toKitchenAlertText(item.removedIngredients),
+    ) ||
+    (order.notes && !isTotemOrder(order) && !isCounterOrder(order) && !isIfoodOrder(order));
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`flex w-full flex-col rounded-2xl bg-white p-3 text-left shadow-card transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-gold ${
+        isFresh
+          ? "ring-4 ring-gold"
+          : eta?.isOverdue
+            ? "ring-2 ring-red-400"
+            : "ring-1 ring-primary/5"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-display text-3xl font-black leading-none text-secondary">
+          {orderNumber(order)}
+        </span>
+        {eta && !eta.isFinal && (
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold ${
+              eta.isOverdue
+                ? "bg-red-600 text-white"
+                : eta.elapsedMinutes >= 20
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-accent text-primary"
+            }`}
+          >
+            ⏱ {formatElapsed(eta.elapsedMinutes)}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 truncate text-sm font-bold text-primary">
+        {getKitchenOrderTitle(order, t)}
+      </p>
+      <ul className="mt-2 space-y-0.5 text-sm font-semibold text-gray-700">
+        {items.slice(0, 4).map((item) => (
+          <li key={item.id} className="truncate">
+            <span className="font-extrabold text-secondary">{item.quantity}×</span>{" "}
+            {getKitchenItemTitle(item, t)}
+          </li>
+        ))}
+        {items.length > 4 && (
+          <li className="text-xs font-bold text-text-muted">
+            + {items.length - 4} {items.length - 4 === 1 ? "item" : "itens"}
+          </li>
+        )}
+      </ul>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {isFresh && (
+          <span className="animate-pulse rounded-full bg-gold px-2 py-0.5 text-xs font-extrabold text-primary">
+            ✨ Novo
+          </span>
+        )}
+        {hasAlert && (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-900">
+            ⚠ Tem observação
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+// Botão do topo: cartões pequenos (ver vários) ou grandes
+function CompactToggle({ compact, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="ui-btn ui-btn-sm ui-btn-on-dark"
+      title={compact ? "Mostrar os pedidos grandes" : "Mostrar vários pedidos pequenos"}
+    >
+      {compact ? "🔍 Grande" : "▦ Compacto"}
+    </button>
+  );
+}
+
 function KitchenPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -749,6 +842,26 @@ function KitchenPage() {
     isManager && location.pathname === "/cozinha-delivery";
   const isDeliveryBoard = isDeliveryKitchenUser || isAdminOnDeliveryKitchen;
   const isPreparationOnlyKitchen = isNormalKitchenUser || isAdminOnKitchen;
+  // Cozinha normal e delivery: sem a etapa "Recebido" na tela
+  const foldReceived = isPreparationOnlyKitchen || isDeliveryBoard;
+  // Modo compacto: cartões pequenos, toca para abrir o pedido inteiro
+  const [compact, setCompact] = useState(() => {
+    try {
+      return localStorage.getItem(COMPACT_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleCompact = () =>
+    setCompact((value) => {
+      try {
+        localStorage.setItem(COMPACT_STORAGE_KEY, value ? "0" : "1");
+      } catch {
+        // sem armazenamento: vale só enquanto a tela estiver aberta
+      }
+      return !value;
+    });
+  const [openOrderId, setOpenOrderId] = useState(null);
   const canLoadMotoboys = [
     "ADMIN",
     "FUNCIONARIO",
@@ -967,7 +1080,11 @@ function KitchenPage() {
     variables: advancingVars,
     isPending,
   } = useMutation({
-    mutationFn: async ({ orderId, status }) => {
+    mutationFn: async ({ orderId, status, from }) => {
+      // Sem a etapa "Recebido" na tela: passa pelo preparo antes
+      if (from === "RECEBIDO" && status !== "PREPARANDO") {
+        await api.patch(`/orders/${orderId}/status`, { status: "PREPARANDO" });
+      }
       const res = await api.patch(`/orders/${orderId}/status`, { status });
       return res.data;
     },
@@ -1140,16 +1257,16 @@ function KitchenPage() {
           (o) => o.status === "SAIU_PARA_ENTREGA" && !!o.mesaId,
         );
       }
-      // Cozinha delivery não tem "Recebido": pedido aceito ainda nessa etapa
-      // aparece em "Preparando" (o botão do card leva para preparo)
-      if (columnKey === "PREPARANDO" && isDeliveryBoard) {
+      // As cozinhas não têm mais "Recebido": o pedido nessa etapa aparece em
+      // "Preparando" (o botão do card já leva para a etapa seguinte)
+      if (columnKey === "PREPARANDO" && foldReceived) {
         return visibleOrders.filter(
           (o) => o.status === "PREPARANDO" || o.status === "RECEBIDO",
         );
       }
       return visibleOrders.filter((o) => o.status === columnKey);
     },
-    [isDeliveryBoard, visibleOrders],
+    [foldReceived, visibleOrders],
   );
 
   const stageCounts = useMemo(
@@ -1213,7 +1330,7 @@ function KitchenPage() {
   }, [stageCounts]);
 
   const visibleColumnKeys = isPreparationOnlyKitchen
-    ? ["RECEBIDO", "PREPARANDO"]
+    ? ["PREPARANDO"]
     : isDeliveryKitchenUser
       ? // Só o preparo: aceite, "motoboy pegou" e "cliente retirou" são
         // no Painel Delivery
@@ -1246,17 +1363,75 @@ function KitchenPage() {
   const kitchenPreparationOrders = useMemo(() => {
     if (!isPreparationOnlyKitchen) return [];
 
-    return [
-      ...getColumnOrders("RECEBIDO"),
-      ...getColumnOrders("PREPARANDO"),
-    ].sort((a, b) => compareOrdersByUrgency(a, b, currentNow));
+    // "Preparando" já inclui os pedidos ainda em "Recebido"
+    return [...getColumnOrders("PREPARANDO")].sort((a, b) =>
+      compareOrdersByUrgency(a, b, currentNow),
+    );
   }, [currentNow, getColumnOrders, isPreparationOnlyKitchen]);
 
   // Uma etapa só (cozinha delivery): sem título de coluna, os pedidos lado a lado
   const singleColumn = visibleColumns.length === 1;
 
+  const cardProps = (order) => ({
+    order,
+    now: currentNow,
+    products,
+    foldReceived,
+    isFresh: freshOrderIds.includes(order.id),
+    dragging: draggedOrder?.id === order.id,
+    advancing: isPending && advancingVars?.orderId === order.id,
+    onDragEnd: handleDragEnd,
+    onAdvance: (orderId, status, from) => advance({ orderId, status, from }),
+    // A cozinha do totem só prepara; cancelar fica com o caixa
+    onCancel: isPreparationOnlyKitchen ? undefined : cancelOrder,
+    cancelling: isCancelling && cancelVars?.orderId === order.id,
+    motoboys,
+    onAssignMotoboy:
+      !order.isPickup && !order.mesaId
+        ? (orderId, motoboyId) => assignMotoboy({ orderId, motoboyId })
+        : undefined,
+    assigningMotoboy: isAssigning && assignVars?.orderId === order.id,
+    onConfirmDelivery:
+      !order.isPickup && !order.mesaId
+        ? (orderId, code) => confirmDelivery({ orderId, code })
+        : undefined,
+    confirmingDelivery: isConfirmingDelivery && deliveryConfirmVars?.orderId === order.id,
+  });
+
+  // Pedido aberto no modo compacto (some sozinho quando sai da tela)
+  const openOrder = openOrderId
+    ? visibleOrders.find((order) => order.id === openOrderId)
+    : null;
+  const orderModal = openOrder ? (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:p-6"
+      onClick={() => setOpenOrderId(null)}
+    >
+      <div className="w-full max-w-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="mb-2 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setOpenOrderId(null)}
+            className="rounded-full bg-white px-4 py-2 text-base font-extrabold text-primary shadow-card"
+          >
+            ✕ Fechar
+          </button>
+        </div>
+        <OrderCard
+          {...cardProps(openOrder)}
+          onDragStart={() => {}}
+          onAdvance={(orderId, status, from) =>
+            advance({ orderId, status, from }, { onSuccess: () => setOpenOrderId(null) })
+          }
+          largeMode
+        />
+      </div>
+    </div>
+  ) : null;
+
   // Quadro por etapa (mesmo layout da cozinha delivery e do totem)
   const board = (
+    <>
     <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:scroll-px-6 sm:px-6">
       {visibleColumns.map((col) => {
         const isVirtual = col.virtual;
@@ -1328,7 +1503,11 @@ function KitchenPage() {
 
             <div
               className={
-                singleColumn
+                compact
+                  ? singleColumn
+                    ? "grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+                    : "grid grid-cols-2 items-start gap-2"
+                  : singleColumn
                   ? "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
                   : twoUpColumns
                     ? "grid items-start gap-3 2xl:grid-cols-2"
@@ -1340,54 +1519,32 @@ function KitchenPage() {
                   {t("KITCHEN_NO_ORDER", "Nenhum pedido")}
                 </div>
               ) : (
-                stageOrders.map((order) => (
-                  <OrderCard
-                    key={order.id}
-                    order={order}
-                    now={currentNow}
-                    products={products}
-                    isFresh={freshOrderIds.includes(order.id)}
-                    dragging={draggedOrder?.id === order.id}
-                    advancing={
-                      isPending && advancingVars?.orderId === order.id
-                    }
-                    onDragStart={isVirtual ? () => {} : handleDragStart}
-                    onDragEnd={handleDragEnd}
-                    onAdvance={(orderId, status) =>
-                      advance({ orderId, status })
-                    }
-                    // A cozinha do totem só prepara; cancelar fica com o caixa
-                    onCancel={isPreparationOnlyKitchen ? undefined : cancelOrder}
-                    cancelling={isCancelling && cancelVars?.orderId === order.id}
-                    motoboys={motoboys}
-                    onAssignMotoboy={
-                      !order.isPickup && !order.mesaId
-                        ? (orderId, motoboyId) =>
-                            assignMotoboy({ orderId, motoboyId })
-                        : undefined
-                    }
-                    assigningMotoboy={
-                      isAssigning && assignVars?.orderId === order.id
-                    }
-                    onConfirmDelivery={
-                      !order.isPickup && !order.mesaId
-                        ? (orderId, code) =>
-                            confirmDelivery({ orderId, code })
-                        : undefined
-                    }
-                    confirmingDelivery={
-                      isConfirmingDelivery &&
-                      deliveryConfirmVars?.orderId === order.id
-                    }
-                    largeMode={largeBoard}
-                  />
-                ))
+                stageOrders.map((order) =>
+                  compact ? (
+                    <CompactOrderCard
+                      key={order.id}
+                      order={order}
+                      now={currentNow}
+                      isFresh={freshOrderIds.includes(order.id)}
+                      onOpen={() => setOpenOrderId(order.id)}
+                    />
+                  ) : (
+                    <OrderCard
+                      key={order.id}
+                      {...cardProps(order)}
+                      onDragStart={isVirtual ? () => {} : handleDragStart}
+                      largeMode={largeBoard}
+                    />
+                  ),
+                )
               )}
             </div>
           </section>
         );
       })}
     </div>
+    {orderModal}
+    </>
   );
 
   // Cozinha normal e cozinha delivery: só os pedidos, sem etapas
@@ -1420,6 +1577,7 @@ function KitchenPage() {
             </div>
             <div className="flex items-center gap-3">
               <LiveStatusPill live={live} />
+              <CompactToggle compact={compact} onToggle={toggleCompact} />
               <FullscreenButton kiosk={kiosk} />
               <button
                 type="button"
@@ -1490,6 +1648,7 @@ function KitchenPage() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <CompactToggle compact={compact} onToggle={toggleCompact} />
             <FullscreenButton kiosk={kiosk} />
             <button
               type="button"
