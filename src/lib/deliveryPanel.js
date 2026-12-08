@@ -26,7 +26,12 @@ export function isDeliveryPanelOrder(order) {
 // Aceito no painel. Pedido que já andou (preparo, pronto...) conta como
 // aceito: é de antes do painel existir.
 export function isAcceptedOrder(order) {
-  return Boolean(order?.externalPayload?.aceite) || order?.status !== "RECEBIDO";
+  return (
+    Boolean(order?.externalPayload?.aceite) ||
+    // iFood confirmado direto no app do iFood conta como aceito
+    Boolean(order?.externalPayload?.confirmado) ||
+    order?.status !== "RECEBIDO"
+  );
 }
 
 // Ainda esperando o painel aceitar ou recusar
