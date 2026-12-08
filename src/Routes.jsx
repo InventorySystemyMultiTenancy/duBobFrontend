@@ -38,6 +38,7 @@ import ClientDashboardPage from "./pages/ClientDashboardPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import TotemPage from "./pages/TotemPage.jsx";
 const KitchenPage = lazyPage(() => import("./pages/KitchenPage.jsx"));
+const DeliveryPanelPage = lazyPage(() => import("./pages/DeliveryPanelPage.jsx"));
 const PrinterTestPage = lazyPage(() => import("./pages/PrinterTestPage.jsx"));
 const TVOrdersPage = lazyPage(() => import("./pages/TVOrdersPage.jsx"));
 import LoginPage from "./pages/LoginPage.jsx";
@@ -171,6 +172,16 @@ function AppRoutes() {
           }
         >
           <Route path="/cozinha-delivery" element={<KitchenPage />} />
+        </Route>
+
+        <Route
+          element={
+            <PrivateRoute
+              allowedRoles={["PAINEL_DELIVERY", "ADMIN", "FUNCIONARIO", "ATENDENTE"]}
+            />
+          }
+        >
+          <Route path="/painel-delivery" element={<DeliveryPanelPage />} />
         </Route>
 
         <Route

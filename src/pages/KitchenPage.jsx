@@ -29,6 +29,7 @@ import { parseItemNotes } from "../lib/itemNotes.js";
 import { getCustomerName, isCounterOrder, isIfoodOrder } from "../lib/orderCustomer.js";
 import IfoodOrderPanel from "../components/IfoodOrderPanel.jsx";
 import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
+import { isAwaitingAcceptance } from "../lib/deliveryPanel.js";
 import {
   ConnectionLostBanner,
   FullscreenButton,
@@ -261,6 +262,8 @@ function isTotemOrder(order) {
 // Pagamento pendente vai para o caixa; a cozinha só vê depois de pago.
 // Mesa, comanda e "pagar depois" acertam no fim, então já entram no preparo.
 function isAwaitingPayment(order) {
+  // Aceito no Painel Delivery: o pagamento já foi acertado lá
+  if (order.externalPayload?.aceite) return false;
   return (
     order.paymentStatus === "PENDENTE" &&
     (order.status === "RECEBIDO" || order.status === "PREPARANDO") &&
@@ -386,20 +389,12 @@ function OrderCard({
     !!onConfirmDelivery;
   const nextStatus = getNextStageKey(order.status, order);
   const hasNext = !!nextStatus && !needsCodeConfirm;
-  // Pedido novo do site (delivery ou retirada): a cozinha aceita ou recusa
-  const needsAcceptance =
-    order.status === "RECEBIDO" &&
-    isDeliveryOrPickupOrder(order) &&
-    !isIfoodOrder(order) &&
-    !!onCancel;
   const eta = getOrderEta(order, now);
   const isPaymentPending = order.paymentStatus === "PENDENTE";
   const kitchenItems = getKitchenItems(order);
 
   const advanceLabel = advancing
     ? t("KITCHEN_UPDATING", "Atualizando...")
-    : needsAcceptance
-      ? t("KITCHEN_ACCEPT_ORDER", "✓ Aceitar pedido")
     : order.mesaId && order.status === "PREPARANDO"
       ? t("KITCHEN_ADVANCE_TO_TABLE", "Levar para a Mesa")
       : order.isPickup && order.status === "PREPARANDO"
@@ -725,7 +720,6 @@ function OrderCard({
       {onCancel && !isIfoodOrder(order) && (
         <StoreCancelPanel
           order={order}
-          recusar={needsAcceptance}
           cancelling={cancelling}
           disabled={advancing}
           onConfirm={(motivo) => onCancel({ orderId: order.id, motivo })}
@@ -1004,6 +998,8 @@ function KitchenPage() {
             : orders;
 
     return roleFiltered
+      // Site e iFood só entram depois de aceitos no Painel Delivery
+      .filter((order) => !isAwaitingAcceptance(order))
       .filter((order) => !isAwaitingPayment(order))
       .map((order) => ({
         ...order,

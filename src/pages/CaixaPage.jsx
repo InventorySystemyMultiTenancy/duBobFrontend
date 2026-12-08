@@ -33,6 +33,8 @@ const PAYMENT_METHOD_LABEL = {
 // Entrega/retirada/totem só vão para a cozinha depois de pagos
 function canReleaseToKitchen(order) {
   return (
+    // Aceito no Painel Delivery já está na cozinha
+    !order.externalPayload?.aceite &&
     !order.mesaId &&
     !order.comandaId &&
     order.paymentMethod !== "PAGAR_DEPOIS" &&

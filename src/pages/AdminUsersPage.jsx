@@ -32,6 +32,12 @@ const ROLES = [
     fallback: "Cozinha normal",
   },
   {
+    value: "PAINEL_DELIVERY",
+    emoji: "PD",
+    key: "ADMIN_USERS_ROLE_PAINEL_DELIVERY",
+    fallback: "Painel delivery",
+  },
+  {
     value: "COZINHA_DELIVERY",
     emoji: "CD",
     key: "ADMIN_USERS_ROLE_COZINHA_DELIVERY",

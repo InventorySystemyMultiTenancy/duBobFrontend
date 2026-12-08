@@ -15,7 +15,7 @@ import { orderNumber } from "../lib/orderNumber.js";
 import { setRealtimeStatus, useRealtimeStatus } from "../lib/realtimeStatus.js";
 
 // Telas fixas que mostram o próprio indicador "ao vivo / sem conexão".
-const SCREENS_WITH_OWN_STATUS = ["/cozinha", "/cozinha-delivery", "/tv"];
+const SCREENS_WITH_OWN_STATUS = ["/cozinha", "/cozinha-delivery", "/painel-delivery", "/tv"];
 
 const STAFF_ROLES = new Set([
   "ADMIN",
@@ -23,6 +23,7 @@ const STAFF_ROLES = new Set([
   "ATENDENTE",
   "COZINHA",
   "COZINHA_DELIVERY",
+  "PAINEL_DELIVERY",
 ]);
 
 function getSocketUrl() {

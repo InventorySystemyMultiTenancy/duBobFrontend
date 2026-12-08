@@ -11,7 +11,7 @@ const ETAPAS = [
   {
     id: "CONFIRMADO",
     label: "Pedido confirmado",
-    hint: "Quando o pagamento é aprovado ou o caixa libera para a cozinha.",
+    hint: "Quando o pedido é aceito no Painel Delivery.",
   },
   {
     id: "SAIU",
@@ -19,7 +19,11 @@ const ETAPAS = [
     hint: "Com o nome do motoboy e o código de entrega.",
   },
   { id: "ENTREGUE", label: "Entregue", hint: "Agradecimento depois da entrega." },
-  { id: "CANCELADO", label: "Cancelado", hint: "Quando o pedido é cancelado." },
+  {
+    id: "CANCELADO",
+    label: "Cancelado",
+    hint: "Quando o pedido é cancelado. Recusa no Painel Delivery sempre avisa, com o motivo.",
+  },
 ];
 
 const ESTADOS = {
@@ -44,6 +48,7 @@ const VARIAVEIS = [
   { chave: "pedido", label: "Número do pedido", exemplo: "#AB12CD" },
   { chave: "motoboy", label: "Motoboy", exemplo: "João" },
   { chave: "codigo", label: "Código de entrega", exemplo: "4821" },
+  { chave: "motivo", label: "Motivo do cancelamento", exemplo: "Produto em falta" },
 ];
 const RODAPE_PREVIA =
   "_Mensagem automática do Dubob. Para não receber mais avisos, responda SAIR._";

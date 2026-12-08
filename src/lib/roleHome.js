@@ -6,6 +6,7 @@ const ROLE_HOME = {
   ATENDENTE: "/atendente",
   COZINHA: "/cozinha",
   COZINHA_DELIVERY: "/cozinha-delivery",
+  PAINEL_DELIVERY: "/painel-delivery",
   TV: "/tv",
   MOTOBOY: "/motoboy",
   CLIENTE: "/cardapio",

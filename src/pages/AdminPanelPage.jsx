@@ -487,6 +487,22 @@ function AdminPanelPage() {
           </>
         )}
         <Link
+          to="/painel-delivery"
+          className="group ui-card flex items-start gap-4 p-5 transition hover:-translate-y-0.5 hover:shadow-card-hover"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-2xl">
+            📋
+          </span>
+          <div>
+            <h2 className="font-semibold text-gray-900 group-hover:text-secondary">
+              Painel Delivery
+            </h2>
+            <p className="mt-0.5 text-xs text-smoke">
+              Aceitar ou recusar pedidos do site e do iFood
+            </p>
+          </div>
+        </Link>
+        <Link
           to="/cozinha-delivery"
           className="group ui-card flex items-start gap-4 p-5 transition hover:-translate-y-0.5 hover:shadow-card-hover"
         >
