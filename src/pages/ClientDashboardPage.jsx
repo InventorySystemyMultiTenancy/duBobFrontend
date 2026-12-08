@@ -9,7 +9,7 @@ import EstimatedTimeBadge from "../components/EstimatedTimeBadge.jsx";
 import OrderTracker from "../components/OrderTracker.jsx";
 import MotoboyTracker from "../components/MotoboyTracker.jsx";
 import { isExternalMotoboy } from "../lib/externalMotoboy.js";
-import { getOrderStatusLabel } from "../lib/orderStatus.js";
+import { getClientOrderStatusLabel } from "../lib/orderStatus.js";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { api } from "../lib/api.js";
@@ -253,7 +253,7 @@ function ClientDashboardPage() {
                         : "bg-gold/10 text-primary"
                     }`}
                   >
-                    {getOrderStatusLabel(order, t)}
+                    {getClientOrderStatusLabel(order, t)}
                   </span>
                   <span className="text-sm font-bold text-primary">
                     {Number(order.total).toLocaleString(locale || "pt-BR", {

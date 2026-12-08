@@ -49,6 +49,19 @@ export function getOrderStatusLabel(order, t) {
   return t ? t(key, fallback) : fallback;
 }
 
+// Entrega com motoboy de fora: o pedido finaliza quando sai, mas o cliente
+// ainda não recebeu. Para ele aparece "Enviado", nunca "Entregue".
+const isSentByExternalMotoboy = (order) =>
+  !getOrderKind(order) &&
+  order?.assignedMotoboyId === "EXTERNO" &&
+  ["SAIU_PARA_ENTREGA", "ENTREGUE"].includes(order?.status);
+
+/** Texto do status para o cliente (painel e acompanhamento do pedido). */
+export function getClientOrderStatusLabel(order, t) {
+  if (isSentByExternalMotoboy(order)) return t ? t("ORDER_STATUS_ENVIADO", "Enviado") : "Enviado";
+  return getOrderStatusLabel(order, t);
+}
+
 /** Etapas da linha do tempo do pedido, conforme o tipo. */
 export function getOrderTrackerSteps(order) {
   const kind = getOrderKind(order);
@@ -69,6 +82,15 @@ export function getOrderTrackerSteps(order) {
       { keys: ["PREPARANDO"], label: "Preparando" },
       { keys: ["PRONTO", "SAIU_PARA_ENTREGA"], label: "Levando à mesa" },
       { keys: ["ENTREGUE"], label: "Entregue" },
+    ];
+  }
+
+  if (order?.assignedMotoboyId === "EXTERNO") {
+    return [
+      { keys: ["RECEBIDO"], label: "Recebido" },
+      { keys: ["PREPARANDO"], label: "Preparando" },
+      { keys: ["PRONTO"], label: "Pronto" },
+      { keys: ["SAIU_PARA_ENTREGA", "ENTREGUE"], label: "Enviado" },
     ];
   }
 
