@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { api } from "../lib/api.js";
 import { isIntegrated, useMpTerminals } from "../lib/mpTerminals.js";
+import { orderNumber } from "../lib/orderNumber.js";
+import { getCustomerName } from "../lib/orderCustomer.js";
+import { getOrderStatusLabel } from "../lib/orderStatus.js";
 
 import PageHeader from "../components/PageHeader.jsx";
 
@@ -145,6 +148,48 @@ function PosCard({ pos, isLoading }) {
   );
 }
 
+// Pedidos em aberto com o mesmo valor do pagamento, para ligar à mão
+function LinkCandidates({ payment, onLink, linking }) {
+  const candidatos = payment.candidatos ?? [];
+  if (!candidatos.length) {
+    return (
+      <p className="mt-2 rounded-xl bg-gray-50 px-3 py-2 text-[11px] text-gray-500">
+        Nenhum pedido em aberto com esse valor.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 space-y-1.5 rounded-xl bg-amber-50/60 p-2">
+      <p className="px-1 text-[10px] font-semibold uppercase text-amber-700">
+        Pedidos em aberto com esse valor
+      </p>
+      {candidatos.map((order) => (
+        <div
+          key={order.id}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"
+        >
+          <div className="min-w-0 text-[11px] text-gray-600">
+            <span className="font-semibold text-gray-900">{orderNumber(order)}</span>{" "}
+            {getCustomerName(order) || "Cliente"} · {dateTime(order.createdAt)} ·{" "}
+            {getOrderStatusLabel(order)}
+            {order.address && !order.isPickup ? (
+              <span className="block truncate text-gray-400">{order.address}</span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            disabled={linking}
+            onClick={() => onLink(order.id)}
+            className="rounded-full bg-green-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+          >
+            {linking ? "Ligando..." : "Ligar"}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PaymentsList({ hasPos }) {
   const [days, setDays] = useState(2);
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
@@ -158,6 +203,21 @@ function PaymentsList({ hasPos }) {
     enabled: hasPos,
     refetchInterval: 30_000,
     retry: false,
+  });
+  const queryClient = useQueryClient();
+  const link = useMutation({
+    mutationFn: async ({ paymentId, orderId }) =>
+      (
+        await api.post(
+          `/admin/settings/payment/mercadopago/delivery-pos/payments/${paymentId}/link`,
+          { orderId },
+        )
+      ).data?.data,
+    onSuccess: () => {
+      toast.success("Pagamento ligado ao pedido e pedido marcado como pago.");
+      queryClient.invalidateQueries({ queryKey: [PAYMENTS_KEY] });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Não foi possível ligar o pagamento.")),
   });
   const payments = data?.payments ?? [];
   const approved = payments.filter((item) => ["approved", "authorized"].includes(item.status));
@@ -270,10 +330,17 @@ function PaymentsList({ hasPos }) {
                   <span className="text-amber-600">
                     Sem pedido:{" "}
                     {payment.motivo ||
-                      "o sistema ainda vai conferir (a cada minuto). Se continuar assim, dê baixa manual no pedido."}
+                      "o sistema confere a cada minuto. Se não ligar sozinho, ligue no pedido certo abaixo."}
                   </span>
                 ) : null}
               </p>
+              {!payment.order && isApproved ? (
+                <LinkCandidates
+                  payment={payment}
+                  onLink={(orderId) => link.mutate({ paymentId: payment.id, orderId })}
+                  linking={link.isPending && link.variables?.paymentId === payment.id}
+                />
+              ) : null}
               <p className="mt-0.5 font-mono text-[10px] text-gray-400">
                 Pagamento MP {payment.id}
               </p>
