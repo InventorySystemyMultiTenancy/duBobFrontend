@@ -891,9 +891,8 @@ function KitchenPage() {
         return [payload.orderId, ...next];
       });
 
-      if (effectiveSoundEnabled) {
-        playKitchenAlertTone("new-order");
-      }
+      // O som toca quando o pedido aparece na tela (efeito abaixo): pedido
+      // do totem só aparece depois de pago
 
       const previousTimeout = timeouts.get(payload.orderId);
       if (previousTimeout) {
@@ -1013,6 +1012,27 @@ function KitchenPage() {
       }))
       .filter(hasKitchenItems);
   }, [isAdminOnDeliveryKitchen, isDeliveryKitchenUser, isPreparationOnlyKitchen, orders, user]);
+
+  // Toca quando entra pedido novo na tela desta cozinha: pedido criado, totem
+  // que acabou de pagar, delivery aceito no painel. Funciona também sem o
+  // tempo real (pela busca periódica).
+  const seenOrderIdsRef = useRef(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const ids = visibleOrders.map((order) => order.id);
+    if (seenOrderIdsRef.current === null) {
+      seenOrderIdsRef.current = new Set(ids);
+      return;
+    }
+    const novos = ids.filter((id) => !seenOrderIdsRef.current.has(id));
+    seenOrderIdsRef.current = new Set(ids);
+    if (novos.length === 0) return;
+    if (effectiveSoundEnabled) playKitchenAlertTone("new-order");
+    setFreshOrderIds((current) => [...novos, ...current.filter((id) => !novos.includes(id))]);
+    window.setTimeout(() => {
+      setFreshOrderIds((current) => current.filter((id) => !novos.includes(id)));
+    }, NEW_ORDER_HIGHLIGHT_MS);
+  }, [effectiveSoundEnabled, isLoading, visibleOrders]);
 
   const {
     mutate: assignMotoboy,
