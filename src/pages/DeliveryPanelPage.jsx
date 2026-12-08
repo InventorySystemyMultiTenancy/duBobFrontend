@@ -354,7 +354,9 @@ function ActiveOrderCard({
   const ifood = isIfoodOrder(order);
   const ready = isReadyToLeave(order);
   const statusLabel =
-    order.status === "RECEBIDO"
+    order.status === "ENTREGUE"
+      ? "Entregue · aguardando pagamento"
+      : order.status === "RECEBIDO"
       ? "Aceito · aguardando a cozinha"
       : ready
         ? order.isPickup
@@ -453,8 +455,9 @@ export default function DeliveryPanelPage() {
     isRefetchError,
     dataUpdatedAt,
   } = useQuery({
-    queryKey: ["kitchen-orders"],
-    queryFn: async () => (await api.get("/orders")).data?.data ?? [],
+    // Entregue e ainda não pago continua aqui até ser pago
+    queryKey: ["kitchen-orders", "painel"],
+    queryFn: async () => (await api.get("/orders", { params: { naoPagos: "1" } })).data?.data ?? [],
     refetchInterval: realtimeStatus === "connected" ? 30_000 : 10_000,
     refetchIntervalInBackground: true,
   });
@@ -573,6 +576,28 @@ export default function DeliveryPanelPage() {
     },
   });
 
+  // Pagamentos da maquininha que não deram baixa sozinhos (mais de um pedido
+  // com o mesmo valor): quem está no painel confirma qual foi pago
+  const { data: paymentsToConfirm = [] } = useQuery({
+    queryKey: ["delivery-panel-payments"],
+    queryFn: async () => (await api.get("/delivery-panel/payments")).data?.data ?? [],
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const confirmable = paymentsToConfirm.filter((payment) => payment.candidatos?.length > 0);
+
+  const linkPayment = useMutation({
+    mutationFn: async ({ paymentId, orderId }) =>
+      (await api.post(`/delivery-panel/payments/${paymentId}/link`, { orderId })).data?.data,
+    onSuccess: () => {
+      toast.success("Pagamento confirmado e pedido marcado como pago.");
+      queryClient.invalidateQueries({ queryKey: ["delivery-panel-payments"] });
+      refresh();
+    },
+    onError: (error) =>
+      toast.error(errorMessage(error, "Não foi possível confirmar o pagamento."), { duration: 8000 }),
+  });
+
   const setPayment = useMutation({
     mutationFn: async ({ orderId, paymentStatus, paymentMethod }) =>
       (await api.patch(`/orders/${orderId}/payment-status`, { paymentStatus, paymentMethod })).data?.data,
@@ -647,6 +672,41 @@ export default function DeliveryPanelPage() {
         </section>
 
         <section>
+          {confirmable.length > 0 && (
+            <div className="mb-6 rounded-[1.5rem] border-2 border-amber-300 bg-amber-50 p-4">
+              <h2 className="font-display text-xl font-bold text-amber-800">
+                Confirme o pagamento
+              </h2>
+              <div className="mt-3 space-y-3">
+                {confirmable.map((payment) => (
+                  <div key={payment.id} className="rounded-2xl bg-white p-3 shadow-sm">
+                    <p className="text-sm font-bold text-gray-900">
+                      Pagamento de {money(payment.amount)} na maquininha
+                      {payment.date ? ` às ${formatTime(payment.date)}` : ""}.
+                    </p>
+                    <p className="text-xs font-semibold text-gray-500">
+                      {payment.candidatos.length === 1
+                        ? "Esse pedido tem esse valor. É ele?"
+                        : `${payment.candidatos.length} pedidos com esse valor. Qual foi pago?`}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {payment.candidatos.map((order) => (
+                        <button
+                          key={order.id}
+                          type="button"
+                          disabled={linkPayment.isPending}
+                          onClick={() => linkPayment.mutate({ paymentId: payment.id, orderId: order.id })}
+                          className="ui-btn ui-btn-sm ui-btn-success"
+                        >
+                          {orderNumber(order)} · {getCustomerName(order) || "Cliente"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {readyOrders.length > 0 && (
             <div className="mb-6">
               <h2 className="mb-3 font-display text-2xl font-bold text-green-700">
