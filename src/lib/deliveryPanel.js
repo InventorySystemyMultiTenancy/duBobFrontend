@@ -181,7 +181,7 @@ function paymentBlock(order) {
     <p>${escapeHtml(charge ? charge.replace(/^Cobrar na entrega[^:]*:\s*/, "") : paymentMethodLabel(order))}</p>`;
 }
 
-export function buildDeliveryReceiptHtml(order) {
+export function buildDeliveryReceiptHtml(order, { logo = null } = {}) {
   const created = order?.createdAt ? new Date(order.createdAt) : new Date();
   const when = created.toLocaleString("pt-BR", {
     day: "2-digit",
@@ -223,6 +223,7 @@ export function buildDeliveryReceiptHtml(order) {
   p { margin: 1px 0; }
   .center { text-align: center; }
   .brand { font-size: 22px; font-weight: 900; letter-spacing: 1px; }
+  .logo { display: block; width: 40mm; margin: 0 auto 2mm; }
   .number { font-size: 34px; font-weight: 900; line-height: 1.1; }
   .kind { font-size: 15px; font-weight: 900; text-transform: uppercase; border: 2px solid #000; padding: 2px; margin: 4px 0; }
   .label { font-size: 10px; font-weight: 900; text-transform: uppercase; margin-top: 6px; }
@@ -238,7 +239,7 @@ export function buildDeliveryReceiptHtml(order) {
 </style></head>
 <body>
   <div class="center">
-    <div class="brand">DUBOB</div>
+    ${logo ? `<img class="logo" src="${logo}" alt="Dubob">` : `<div class="brand">DUBOB</div>`}
     <div class="number">${escapeHtml(orderNumber(order))}</div>
     ${ifoodNumber ? `<p class="big">iFood #${escapeHtml(ifoodNumber)}</p>` : ""}
     <p>${escapeHtml(when)}</p>
@@ -273,16 +274,94 @@ export function buildDeliveryReceiptHtml(order) {
 </body></html>`;
 }
 
+// Logo do Dubob no papel. O PNG é branco sobre rosa: na térmica o rosa sairia
+// cinza. Fica só a marca (o branco), em preto sobre fundo transparente.
+const LOGO_URL = "/LogoDuBob.png";
+const LOGO_WIDTH = 480;
+const LOGO_TIMEOUT_MS = 4000;
+let logoPromise = null;
+
+const isLogoInk = (data, i) =>
+  data[i + 3] > 128 && Math.min(data[i], data[i + 1], data[i + 2]) > 170;
+
+function renderPrintLogo() {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onerror = () => reject(new Error("logo não carregou"));
+    image.onload = () => {
+      const source = document.createElement("canvas");
+      source.width = image.naturalWidth;
+      source.height = image.naturalHeight;
+      const ctx = source.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, source.width, source.height);
+      let minX = source.width;
+      let minY = source.height;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < source.height; y += 1) {
+        for (let x = 0; x < source.width; x += 1) {
+          if (isLogoInk(data, (y * source.width + x) * 4)) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) {
+        reject(new Error("logo sem parte branca"));
+        return;
+      }
+      const cropW = maxX - minX + 1;
+      const cropH = maxY - minY + 1;
+      const target = document.createElement("canvas");
+      target.width = LOGO_WIDTH;
+      target.height = Math.max(1, Math.round((cropH * LOGO_WIDTH) / cropW));
+      const tctx = target.getContext("2d", { willReadFrequently: true });
+      tctx.imageSmoothingQuality = "high";
+      tctx.drawImage(source, minX, minY, cropW, cropH, 0, 0, target.width, target.height);
+      const out = tctx.getImageData(0, 0, target.width, target.height);
+      const px = out.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const ink = isLogoInk(px, i);
+        px[i] = 0;
+        px[i + 1] = 0;
+        px[i + 2] = 0;
+        px[i + 3] = ink ? 255 : 0;
+      }
+      tctx.putImageData(out, 0, 0);
+      resolve(target.toDataURL("image/png"));
+    };
+    image.src = LOGO_URL;
+  });
+}
+
+// Logo pronta para o cupom (ou null: o cupom sai com "DUBOB" escrito)
+export function loadPrintLogo() {
+  if (typeof document === "undefined") return Promise.resolve(null);
+  if (!logoPromise) {
+    logoPromise = renderPrintLogo().catch((error) => {
+      console.warn("Logo do cupom indisponível:", error?.message);
+      logoPromise = null;
+      return null;
+    });
+  }
+  const timeout = new Promise((resolve) => window.setTimeout(() => resolve(null), LOGO_TIMEOUT_MS));
+  return Promise.race([logoPromise, timeout]);
+}
+
 // Imprime por um iframe escondido (não troca de tela nem abre aba)
-export function printDeliveryReceipt(order) {
+export async function printDeliveryReceipt(order) {
   if (typeof document === "undefined") return;
+  const logo = await loadPrintLogo();
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(iframe);
   const doc = iframe.contentWindow.document;
   doc.open();
-  doc.write(buildDeliveryReceiptHtml(order));
+  doc.write(buildDeliveryReceiptHtml(order, { logo }));
   doc.close();
   window.setTimeout(() => {
     try {
