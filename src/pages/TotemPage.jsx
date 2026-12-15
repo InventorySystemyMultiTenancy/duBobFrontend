@@ -17,6 +17,12 @@ import {
   shouldForceExitTotem,
 } from "../lib/totemMode.js";
 import { setTotemVoiceEnabled } from "../lib/totemVoice.js";
+import {
+  assertOnline,
+  isNetworkError,
+  OFFLINE_TOKEN,
+  totemTimeout,
+} from "../lib/totemOffline.js";
 const IDLE_TIME_MS = 60_000;
 const WARNING_TIME = 15;
 const ACTIVITY_EVENTS = [
@@ -259,12 +265,26 @@ function TotemPage() {
 
   const guestMutation = useMutation({
     mutationFn: async (payload) => {
-      const response = await api.post("/auth/totem/guest", payload);
+      assertOnline();
+      const response = await api.post("/auth/totem/guest", payload, {
+        timeout: totemTimeout(8000),
+      });
       return response.data?.data;
     },
     onSuccess: (data) => enterCardapio(data, "Entrada liberada!"),
-    onError: (error) =>
-      toast.error(error.response?.data?.message || "Erro ao entrar."),
+    onError: (error, payload) => {
+      // Sem internet: o totem continua funcionando. O pedido sai impresso e
+      // fica guardado até a conexão voltar.
+      if (isNetworkError(error)) {
+        login({
+          accessToken: OFFLINE_TOKEN,
+          user: { id: "totem-offline", name: payload?.name ?? "", role: "CLIENTE" },
+        });
+        navigate("/cardapio");
+        return;
+      }
+      toast.error(error.response?.data?.message || "Erro ao entrar.");
+    },
   });
 
   const registerMutation = useMutation({

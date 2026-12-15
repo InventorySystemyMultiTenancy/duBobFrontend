@@ -8,7 +8,14 @@ export function ifoodDisplayNumber(order) {
   return match ? match[1].trim() : "";
 }
 
+// Pedido feito no totem sem internet: a senha impressa no papel (S-01).
+export function offlineOrderNumber(order) {
+  return String(order?.externalPayload?.offline?.number ?? "");
+}
+
 export function orderNumber(order) {
+  const offline = offlineOrderNumber(order);
+  if (offline) return offline;
   const ifood = ifoodDisplayNumber(order);
   if (ifood) return `#${ifood}`;
   if (order?.number) return `#${order.number}`;

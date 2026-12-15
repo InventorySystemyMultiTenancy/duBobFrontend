@@ -90,6 +90,7 @@ function leftRight(left, right, width = COLUMNS) {
 }
 
 function paymentLabel(order, isCash) {
+  if (order?.offline) return "PAGAR NO CAIXA";
   if (isCash) return "PAGAR EM DINHEIRO NO CAIXA";
   const method = String(order?.paymentMethod ?? "").toUpperCase();
   if (method.includes("PIX")) return "Pix - PAGO";
@@ -146,7 +147,12 @@ function renderReceipt(order, { customerName, totemName, isCash = false, logo = 
     size(1, 1);
     bold(false);
   }
-  line(isCash ? "Pedido - pagar no caixa" : "Comprovante do pedido");
+  if (order?.offline) {
+    bold(true);
+    line("*** SEM INTERNET ***");
+    bold(false);
+  }
+  line(order?.offline || isCash ? "Pedido - pagar no caixa" : "Comprovante do pedido");
   raw(LF);
 
   line("SENHA");
@@ -206,7 +212,11 @@ function renderReceipt(order, { customerName, totemName, isCash = false, logo = 
   divider();
 
   align(1);
-  if (isCash) {
+  if (order?.offline) {
+    bold(true);
+    wrap("Estamos sem internet. Leve este papel ao caixa para pagar.", COLUMNS).forEach(line);
+    bold(false);
+  } else if (isCash) {
     wrap("Leve este papel ao caixa e pague para o pedido ir para a cozinha.", COLUMNS).forEach(line);
   } else {
     wrap("Aguarde sua senha ser chamada. Obrigado pela preferência!", COLUMNS).forEach(line);

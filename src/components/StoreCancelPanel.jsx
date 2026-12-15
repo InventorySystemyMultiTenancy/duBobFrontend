@@ -24,6 +24,7 @@ const FORMAS = {
   DEBITO: "cartão de débito",
   PIX: "PIX",
   MAQUININHA_TOTEM: "maquininha",
+  CAIXA_SEM_INTERNET: "caixa (totem sem internet)",
 };
 
 const brl = (value) =>

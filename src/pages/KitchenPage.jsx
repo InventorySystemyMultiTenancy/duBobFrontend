@@ -490,6 +490,10 @@ function OrderCard({
             ✨ {t("KITCHEN_NEW_ORDER", "Novo pedido")}
           </span>
         )}
+        {/* Totem sem internet: o cliente já pagou no caixa com o papel */}
+        {order.externalPayload?.offline && (
+          <span className={`${chip} bg-amber-100 text-amber-800`}>📵 Feito sem internet</span>
+        )}
         {/* No totem o título já diz "Totem N" */}
         {!isTotemOrder(order) && !isCounterOrder(order) && (
           <span className={`${chip} ${typeChip.cls}`}>{typeChip.label}</span>

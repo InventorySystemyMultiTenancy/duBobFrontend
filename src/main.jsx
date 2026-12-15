@@ -20,18 +20,36 @@ if (shouldForceExitTotem()) {
   clearTotemMode();
 }
 
+// Service worker antigo do site: sempre removido. O do totem (guarda o site
+// para funcionar sem internet) só fica no aparelho em modo totem; fora dele
+// sai junto com as cópias guardadas.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
+    const totem = localStorage.getItem("pc_totem_mode") === "true";
+    const isTotemWorker = (registration) =>
+      [registration.active, registration.waiting, registration.installing].some((worker) =>
+        String(worker?.scriptURL ?? "").endsWith("/totem-sw.js"),
+      );
     navigator.serviceWorker
       .getRegistrations()
       .then((registrations) =>
-        Promise.all(registrations.map((registration) => registration.unregister())),
+        Promise.all(
+          registrations
+            .filter((registration) => !totem || !isTotemWorker(registration))
+            .map((registration) => registration.unregister()),
+        ),
       )
       .then(() => {
         if ("caches" in window) {
           return caches
             .keys()
-            .then((keys) => Promise.all(keys.map((key) => caches.delete(key))));
+            .then((keys) =>
+              Promise.all(
+                keys
+                  .filter((key) => !totem || !key.startsWith("dubob-totem-"))
+                  .map((key) => caches.delete(key)),
+              ),
+            );
         }
         return null;
       })

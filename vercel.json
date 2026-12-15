@@ -6,6 +6,11 @@
       "continue": true
     },
     {
+      "src": "/totem-sw.js",
+      "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" },
+      "continue": true
+    },
+    {
       "src": "/totem-app/version.json",
       "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" },
       "continue": true

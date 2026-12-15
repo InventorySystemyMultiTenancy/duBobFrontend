@@ -28,6 +28,7 @@ const PAYMENT_METHOD_LABEL = {
   DINHEIRO: "💵 Paga em dinheiro",
   PRESENCIAL: "💵 Paga na entrega",
   MAQUININHA_TOTEM: "💳 Maquininha do totem",
+  CAIXA_SEM_INTERNET: "📵 Pago no caixa (sem internet)",
   PIX: "Pix online",
 };
 

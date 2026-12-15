@@ -7,7 +7,8 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("pc_token");
 
-  if (token) {
+  // "offline": sessão do totem aberta sem internet; não vale no servidor.
+  if (token && token !== "offline") {
     config.headers.Authorization = `Bearer ${token}`;
   }
 

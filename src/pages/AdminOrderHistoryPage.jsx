@@ -31,6 +31,8 @@ const PAYMENT_METHOD_LABEL = {
   DEBITO: "Débito",
   PIX: "Pix",
   DINHEIRO: "Dinheiro",
+  MAQUININHA_TOTEM: "Maquininha do totem",
+  CAIXA_SEM_INTERNET: "📵 Pago no caixa (totem sem internet)",
   mercado_pago: "Mercado Pago",
   nao_informado: "Não informado",
 };
@@ -452,6 +454,18 @@ function AdminOrderHistoryPage() {
                     <span className="shrink-0 text-xs font-bold text-gray-500 uppercase tracking-wide">
                       {orderNumber(order)}
                     </span>
+                    {order.externalPayload?.offline && (
+                      <span
+                        className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                        title={
+                          order.externalPayload.offline.late
+                            ? "Feito sem internet; chegou depois de 15 min e não foi para a cozinha"
+                            : "Feito sem internet"
+                        }
+                      >
+                        📵 Sem internet
+                      </span>
+                    )}
                     <span className="truncate text-sm font-semibold text-gray-900">
                       {order.user?.name ||
                         order.mesa?.name ||

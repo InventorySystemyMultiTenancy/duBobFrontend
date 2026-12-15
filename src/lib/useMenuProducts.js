@@ -30,19 +30,48 @@ export function applyPromotions(products, promotions) {
   });
 }
 
+// Totem: guarda a última lista que veio do servidor para abrir o cardápio
+// mesmo sem internet (o totem reinicia e a rede pode estar fora).
+const isTotem = () => localStorage.getItem("pc_totem_mode") === "true";
+
+function savedMenu(key) {
+  if (!isTotem()) return undefined;
+  try {
+    const value = JSON.parse(localStorage.getItem(`dubob_totem_menu_${key}`) ?? "null");
+    return Array.isArray(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveMenu(key, list) {
+  if (!isTotem()) return list;
+  try {
+    localStorage.setItem(`dubob_totem_menu_${key}`, JSON.stringify(list));
+  } catch {
+    // sem espaço: segue só com a cópia do service worker
+  }
+  return list;
+}
+
 // Produtos do cardápio já com o preço das promoções que estão valendo.
 // O pedido é cobrado pela API com o mesmo preço promocional.
 export function useMenuProducts() {
   const productsQuery = useQuery({
     queryKey: ["products"],
-    queryFn: async () => (await api.get("/products")).data?.data ?? [],
+    queryFn: async () => saveMenu("products", (await api.get("/products")).data?.data ?? []),
     staleTime: 5 * 60 * 1000,
+    initialData: () => savedMenu("products"),
+    initialDataUpdatedAt: 0,
   });
   const promotionsQuery = useQuery({
     queryKey: ["active-promotions"],
-    queryFn: async () => (await api.get("/promotions/active")).data?.data ?? [],
+    queryFn: async () =>
+      saveMenu("promotions", (await api.get("/promotions/active")).data?.data ?? []),
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
+    initialData: () => savedMenu("promotions"),
+    initialDataUpdatedAt: 0,
   });
   const data = useMemo(
     () => applyPromotions(productsQuery.data ?? [], promotionsQuery.data ?? []),
