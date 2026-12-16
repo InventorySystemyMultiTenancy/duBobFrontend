@@ -664,8 +664,17 @@ function CheckoutPage() {
       (freight !== null && celularValido));
 
   if (isTotemMode && offlineTotemOrder) {
+    // Tocar em qualquer lugar da tela volta na hora para o início do totem
     return (
-      <main className="flex min-h-screen items-center justify-center bg-accent bg-texture px-8 py-10 text-primary">
+      <main
+        role="button"
+        tabIndex={0}
+        onClick={finishTotemOrder}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") finishTotemOrder();
+        }}
+        className="flex min-h-screen cursor-pointer items-center justify-center bg-accent bg-texture px-8 py-10 text-primary"
+      >
         <section className="w-full max-w-2xl rounded-2xl border-4 border-amber-400 bg-white p-10 text-center shadow-card">
           <p className="text-6xl" aria-hidden="true">📵</p>
           <p className="mt-3 text-sm font-black uppercase tracking-[0.32em] text-amber-600">
@@ -700,8 +709,11 @@ function CheckoutPage() {
               Não foi possível imprimir. Informe a senha acima no caixa.
             </p>
           )}
-          <p className="mt-6 text-base font-bold text-text-muted">
-            Voltando ao início em {doneSecondsLeft}s
+          <p className="mt-6 rounded-full bg-secondary px-6 py-4 text-2xl font-black text-white">
+            Toque na tela para voltar ao início
+          </p>
+          <p className="mt-3 text-base font-bold text-text-muted">
+            Voltando sozinho em {doneSecondsLeft}s
           </p>
         </section>
       </main>
