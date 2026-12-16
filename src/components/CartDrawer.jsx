@@ -212,7 +212,7 @@ function CartDrawer() {
                 onClick={goToMenu}
                 className="ui-btn ui-btn-primary ui-btn-lg w-full"
               >
-                {isTotemMode ? "Pedir mais" : "Continuar pedido"}
+                {isTotemMode ? "Pedir mais um item" : "Continuar pedido"}
               </button>
             </div>
           )}
@@ -240,7 +240,7 @@ function CartDrawer() {
               onClick={goToMenu}
               className="ui-btn ui-btn-outline ui-btn-lg mt-4 w-full"
             >
-              Pedir mais
+              Pedir mais um item
             </button>
             <button
               type="button"

@@ -39,7 +39,7 @@ const MILKSHAKE_LINES = [
       { id: "PEQUENA", label: "P", ml: "300 ml", price: 11 },
       { id: "MEDIA", label: "M", ml: "400 ml", price: 15 },
       { id: "GRANDE", label: "G", ml: "500 ml", price: 18 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 25 },
+      { id: "FAMILIA", label: "MEGA", ml: "700 ml", price: 25 },
     ],
     flavors: [
       "Abacaxi",
@@ -108,7 +108,7 @@ const MILKSHAKE_LINES = [
       { id: "PEQUENA", label: "P", ml: "300 ml", price: 15 },
       { id: "MEDIA", label: "M", ml: "400 ml", price: 20 },
       { id: "GRANDE", label: "G", ml: "500 ml", price: 25 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 32 },
+      { id: "FAMILIA", label: "MEGA", ml: "700 ml", price: 32 },
     ],
     flavors: [
       "Bis Branco",
@@ -143,7 +143,7 @@ const MILKSHAKE_LINES = [
       { id: "PEQUENA", label: "P", ml: "300 ml", price: 13 },
       { id: "MEDIA", label: "M", ml: "400 ml", price: 17 },
       { id: "GRANDE", label: "G", ml: "500 ml", price: 21 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 27 },
+      { id: "FAMILIA", label: "MEGA", ml: "700 ml", price: 27 },
     ],
     flavors: [
       "Abacaxi ao Vinho",
@@ -163,7 +163,7 @@ const MILKSHAKE_LINES = [
       { id: "PEQUENA", label: "P", ml: "300 ml", price: 20 },
       { id: "MEDIA", label: "M", ml: "400 ml", price: 25 },
       { id: "GRANDE", label: "G", ml: "500 ml", price: 32 },
-      { id: "FAMILIA", label: "MG", ml: "700 ml", price: 40 },
+      { id: "FAMILIA", label: "MEGA", ml: "700 ml", price: 40 },
     ],
     flavors: ["Ferrero Rocher", "Kinder Bueno", "Nutella", "Kinder Ovo", "Kit Kat"],
   },
@@ -173,7 +173,7 @@ const ACAI_SIZES = [
   { id: "PEQUENA", label: "P", ml: "300 ml", price: 21 },
   { id: "MEDIA", label: "M", ml: "400 ml", price: 28 },
   { id: "GRANDE", label: "G", ml: "500 ml", price: 35 },
-  { id: "FAMILIA", label: "MG", ml: "700 ml", price: 35 },
+  { id: "FAMILIA", label: "MEGA", ml: "700 ml", price: 35 },
 ];
 
 // Açaí não tem mais o tamanho MG (FAMILIA): fica fora mesmo se estiver cadastrado
@@ -251,7 +251,10 @@ function sizeDisplayParts(size, fallback = {}) {
   const parts = String(labelText).split("-").map((part) => part.trim());
   return {
     id: size?.size ?? fallback.id,
-    label: parts[0] || fallback.label || size?.size,
+    // O tamanho família aparece como "MEGA" (no banco o rótulo ainda é "MG - 700 ml")
+    label: (parts[0] || fallback.label || size?.size) === "MG"
+      ? "MEGA"
+      : parts[0] || fallback.label || size?.size,
     ml: parts.slice(1).join(" - ") || fallback.ml || "",
     price: Number(size?.price ?? fallback.price ?? 0),
     // Em promoção: preço normal para mostrar riscado
@@ -383,7 +386,7 @@ function buildAcaiOptions(products) {
 // Montagem do pedido passo a passo (milk shake e açaí). Usado no cardápio,
 // no totem e no caixa (pedido do balcão). afterAdd: o que fazer depois de
 // colocar o item; por padrão abre o carrinho.
-export function MenuBuilder({ afterAdd, hideSummary = false }) {
+export function MenuBuilder({ afterAdd }) {
   const { addItem, openCart } = useCart();
   const { t } = useTranslation();
 
@@ -596,7 +599,6 @@ export function MenuBuilder({ afterAdd, hideSummary = false }) {
   return (
     <>
       <GuidedMenu
-        hideSummary={hideSummary}
         onAddReady={handleReadyAdd}
         isProductReady={!isLoading && !isError && displayProducts.length > 0}
         milkshakeLines={milkshakeLines}
@@ -717,7 +719,6 @@ const acaiStepsFor = (mode) =>
 const OFFER_STEP = { id: "ofertas", label: "Ofertas", title: "Ofertas do dia" };
 
 function GuidedMenu({
-  hideSummary = false,
   onAddReady,
   isProductReady,
   milkshakeLines,
@@ -1155,43 +1156,8 @@ function GuidedMenu({
     premiumTotal;
   const complementsChosen = selectedComplements.length + selectedPremium.length;
 
-  // Resumo à direita: o que já foi escolhido em cada etapa.
-  const summaryRows =
-    productType === "acai"
-      ? [
-          {
-            label: "Produto",
-            value: ACAI_MODE_LABELS[acaiMode] ?? "Açaí",
-            active: step === "tipo",
-          },
-          ...(acaiMode === "sugestao"
-            ? []
-            : [{ label: "Copo", value: sizeHint(selectedAcaiSize), active: step === "tamanho" }]),
-          ...(acaiMode === "completo" || !acaiMode
-            ? [{ label: "Sabor", value: selectedAcaiFlavor, active: step === "sabor" }]
-            : []),
-        ]
-      : [
-          { label: "Produto", value: "Milk shake" },
-          {
-            label: "Linha",
-            value: selectedLineId ? selectedLine.title : "",
-            active: step === "linha",
-          },
-          {
-            label: "Tamanho",
-            value: sizeHint(selectedMilkshakeSize),
-            active: step === "tamanho",
-          },
-          { label: "Sabor", value: selectedFlavor, active: step === "sabor" },
-        ];
-  const summaryTotal =
-    productType === "acai"
-      ? selectedAcaiSize && acaiMode !== "sugestao"
-        ? acaiTotal
-        : null
-      : (selectedMilkshakeSize?.price ?? null);
   const big = isTotemMode;
+  const showComplementsSummary = productType === "acai" && step === "complementos";
 
   // Voz do totem (só fala se o admin ligou a voz deste totem).
   const voicePrompt = !isTotemMode
@@ -1364,14 +1330,16 @@ function GuidedMenu({
             </p>
           )}
 
-          {/* Opções à esquerda; à direita, o resumo do que já foi escolhido. */}
+          {/* Opções; só na etapa de complementos aparece ao lado o que já foi escolhido. */}
           <div
             className={
-              big
-                ? "grid grid-cols-[minmax(0,1fr)_13rem] gap-4 sm:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-6 landscape:flex-1 portrait:my-auto"
-                : hideSummary // caixa: o painel ao lado já mostra o pedido
-                  ? "grid gap-5"
+              showComplementsSummary
+                ? big
+                  ? "grid grid-cols-[minmax(0,1fr)_15rem] gap-4 sm:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6 landscape:flex-1"
                   : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]"
+                : big
+                  ? "grid gap-4 lg:gap-6 landscape:flex-1 portrait:my-auto"
+                  : "grid gap-5"
             }
           >
             <div className="flex min-w-0 flex-col">
@@ -1466,6 +1434,7 @@ function GuidedMenu({
                       big={big}
                       fill
                       title={size.label}
+                      detail={size.ml}
                       selected={selectedMilkshakeSize?.id === size.id}
                       disabled={!isProductReady}
                       onClick={() => pickMilkshakeSize(size)}
@@ -1590,6 +1559,7 @@ function GuidedMenu({
                       big={big}
                       fill
                       title={size.label}
+                      detail={size.ml}
                       selected={selectedAcaiSize?.id === size.id}
                       onClick={() => pickAcaiSize(size)}
                     />
@@ -1725,14 +1695,19 @@ function GuidedMenu({
                 )}
             </div>
 
-            {!hideSummary && (
-              <OrderSummary
+            {showComplementsSummary && (
+              <ComplementsSummary
                 big={big}
-                rows={summaryRows}
-                complements={productType === "acai" ? selectedComplements : null}
-                premium={productType === "acai" ? selectedPremium : null}
+                rows={[
+                  { label: "Produto", value: ACAI_MODE_LABELS[acaiMode] ?? "Açaí" },
+                  { label: "Copo", value: sizeHint(selectedAcaiSize) },
+                  ...(acaiMode === "completo" || !acaiMode
+                    ? [{ label: "Sabor", value: selectedAcaiFlavor }]
+                    : []),
+                ]}
+                complements={selectedComplements}
+                premium={selectedPremium}
                 puroPrice={isAcaiPuro ? ACAI_PURO_COMPLEMENT_PRICE : null}
-                total={summaryTotal}
               />
             )}
           </div>
@@ -1819,7 +1794,7 @@ function OptionTile({
           ? image
             ? "items-center text-center" // foto em cima, texto embaixo, sem esticar
             : `items-center justify-center text-center landscape:h-full ${
-                String(title).length <= 3
+                String(title).length <= 4
                   ? "portrait:aspect-[4/5]"
                   : "portrait:min-h-36 min-[900px]:portrait:aspect-[4/5]"
               }`
@@ -1851,7 +1826,7 @@ function OptionTile({
           alt=""
           className={`w-full object-cover ${
             fill && big
-              ? "h-[18vh] shrink-0 landscape:h-[14vh]" // proporcional à tela do totem
+              ? "h-[22vh] shrink-0 landscape:h-[18vh]" // proporcional à tela do totem
               : big
                 ? "h-44"
                 : fill
@@ -1878,17 +1853,17 @@ function OptionTile({
         } ${selected && !fill ? (big ? "pr-20" : "pr-12") : ""}`}
       >
         <span
-          className={`max-w-full break-words font-black leading-tight text-primary ${
+          className={`max-w-full text-balance font-black leading-tight text-primary [overflow-wrap:normal] [word-break:normal] ${
             !big
               ? fill
                 ? String(title).length <= 3
                   ? "text-4xl"
                   : "text-xl"
                 : "text-base"
-              : fill && String(title).length <= 3
-                ? "whitespace-nowrap text-5xl min-[900px]:text-6xl landscape:text-5xl" // P, M, G, MG
+              : fill && String(title).length <= 4
+                ? "whitespace-nowrap text-6xl min-[900px]:text-7xl landscape:text-6xl" // P, M, G, MEGA
                 : fill
-                  ? "text-3xl sm:text-4xl landscape:text-3xl"
+                  ? "text-4xl landscape:text-4xl"
                   : "text-2xl sm:text-3xl"
           }`}
         >
@@ -1897,7 +1872,7 @@ function OptionTile({
         {detail && (
           <span
             className={`font-bold text-primary/70 ${
-              big ? (fill ? "text-xl min-[900px]:text-2xl" : "text-xl") : fill ? "text-sm" : "text-xs"
+              big ? (fill ? "text-2xl min-[900px]:text-3xl" : "text-2xl") : fill ? "text-sm" : "text-xs"
             }`}
           >
             {detail}
@@ -1933,108 +1908,63 @@ function OptionTile({
     </button>
   );
 }
-
-// Coluna da direita: o que o cliente já escolheu (complementos numerados).
-function OrderSummary({ big, rows, complements, premium, puroPrice = null, total }) {
+// Etapa de complementos: ao lado, o que o cliente já escolheu (complementos numerados).
+function ComplementsSummary({ big, rows, complements, premium, puroPrice = null }) {
   // Açaí puro: nenhum incluso, cada complemento mostra o próprio valor
   const isPuro = puroPrice != null;
-  const included = isPuro ? 0 : 4;
-  const slots = complements
-    ? isPuro
-      ? complements.length
-      : Math.max(included, Math.min(8, complements.length))
-    : 0;
+  const slots = isPuro ? complements.length : Math.max(4, Math.min(8, complements.length));
+  const text = big ? "text-xl" : "text-sm";
+  const label = big ? "text-base" : "text-xs";
 
   return (
     <aside
       className={`h-fit self-start rounded-3xl border-2 border-primary/10 bg-accent/60 ${
-        big ? "sticky top-28 p-4 sm:p-5" : "sticky top-24 hidden p-4 lg:block"
+        big ? "sticky top-28 p-5" : "sticky top-24 hidden p-4 lg:block"
       }`}
     >
-      <p
-        className={`font-black uppercase tracking-[0.2em] text-secondary ${
-          big ? "text-base" : "text-xs"
-        }`}
-      >
+      <p className={`font-black uppercase tracking-[0.2em] text-secondary ${label}`}>
         Seu pedido
       </p>
-      <dl className={big ? "mt-3 space-y-3" : "mt-3 space-y-2"}>
+      <dl className="mt-3 space-y-2">
         {rows.map((row) => (
-          <div
-            key={row.label}
-            className={`rounded-2xl px-3 py-2 ${row.active ? "bg-white ring-2 ring-secondary" : ""}`}
-          >
-            <dt className={`font-bold text-primary/60 ${big ? "text-base" : "text-xs"}`}>
-              {row.label}
-            </dt>
-            <dd
-              className={`break-words font-black ${big ? "text-xl" : "text-sm"} ${
-                row.value ? "text-primary" : "text-primary/30"
-              }`}
-            >
-              {row.value || "—"}
-            </dd>
+          <div key={row.label} className="px-1">
+            <dt className={`font-bold text-primary/60 ${label}`}>{row.label}</dt>
+            <dd className={`font-black text-primary ${text}`}>{row.value || "—"}</dd>
           </div>
         ))}
       </dl>
-
-      {complements && (
-        <div className={big ? "mt-3 px-3" : "mt-2 px-3"}>
-          <p className={`font-bold text-primary/60 ${big ? "text-base" : "text-xs"}`}>
-            Complementos ({isPuro ? complements.length : `${complements.length}/8`})
-          </p>
-          <ol className={big ? "mt-1 space-y-1" : "mt-1 space-y-0.5"}>
-            {Array.from({ length: slots }, (_, index) => {
-              const item = complements[index];
-              return (
-                <li
-                  key={index}
-                  className={`flex gap-2 break-words ${big ? "text-lg" : "text-sm"}`}
-                >
-                  <span className="font-black text-secondary">{index + 1}:</span>
-                  <span className={item ? "font-bold text-primary" : "text-primary/30"}>
-                    {item ? item.name : "—"}
-                    {item && isPuro ? (
-                      <span className="ml-1 text-xs font-black text-secondary">
-                        + {fmt(puroPrice)}
-                      </span>
-                    ) : item && index >= included ? (
-                      <span className="ml-1 text-xs font-black text-secondary">+</span>
-                    ) : null}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-          {!isPuro && complements.length > included && (
-            <p className={`mt-1 font-bold text-secondary ${big ? "text-sm" : "text-xs"}`}>
-              + R$ 5,00 pelos extras
-            </p>
-          )}
-          {premium?.length > 0 && (
-            <ul className={big ? "mt-2 space-y-1" : "mt-1 space-y-0.5"}>
+      <div className="mt-3 px-1">
+        <p className={`font-bold text-primary/60 ${label}`}>
+          Complementos ({isPuro ? complements.length : `${complements.length}/8`})
+        </p>
+        <ol className="mt-1 space-y-1">
+          {Array.from({ length: slots }, (_, index) => {
+            const item = complements[index];
+            return (
+              <li key={index} className={`flex gap-2 font-black ${text}`}>
+                <span className="text-secondary">{index + 1}:</span>
+                <span className={item ? "text-primary" : "text-primary/30"}>
+                  {item?.name ?? "—"}
+                  {item && isPuro ? ` (+ ${fmt(puroPrice)})` : ""}
+                  {item && !isPuro && index >= 4 ? " (extra)" : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        {premium.length > 0 && (
+          <>
+            <p className={`mt-3 font-bold text-primary/60 ${label}`}>Premium</p>
+            <ul className="mt-1 space-y-1">
               {premium.map((item) => (
-                <li
-                  key={item.id}
-                  className={`flex justify-between gap-2 font-bold text-primary ${big ? "text-lg" : "text-sm"}`}
-                >
-                  <span className="break-words">⭐ {item.name}</span>
-                  <span className="shrink-0 text-secondary">+ {fmt(item.price)}</span>
+                <li key={item.id} className={`font-black text-primary ${text}`}>
+                  ⭐ {item.name} <span className="text-secondary">+ {fmt(item.price)}</span>
                 </li>
               ))}
             </ul>
-          )}
-        </div>
-      )}
-
-      {total != null && (
-        <div className="mt-4 border-t-2 border-primary/10 px-3 pt-3">
-          <p className={`font-bold text-primary/60 ${big ? "text-base" : "text-xs"}`}>Total</p>
-          <p className={`font-black text-secondary ${big ? "text-3xl" : "text-xl"}`}>
-            {fmt(total)}
-          </p>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </aside>
   );
 }

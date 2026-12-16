@@ -33,8 +33,8 @@ import PageHeader from "../components/PageHeader.jsx";
 import { orderNumber } from "../lib/orderNumber.js";
 const POLL_INTERVAL_MS = 4000;
 const TOTEM_DONE_SECONDS = 20;
-// Totem sem internet: o aviso "leve o papel ao caixa" fica 7 s na tela.
-const TOTEM_OFFLINE_DONE_SECONDS = 7;
+// Totem sem internet: o aviso "leve o papel ao caixa" fica 15 s na tela.
+const TOTEM_OFFLINE_DONE_SECONDS = 15;
 // Pagar em dinheiro no caixa pelo totem: desligado por enquanto
 const TOTEM_CASH_PAYMENT = false;
 
@@ -907,132 +907,103 @@ function CheckoutPage() {
   }
 
   if (isTotemMode) {
+    // Tela cheia, sem rolar a página: itens no meio (rolam só se forem muitos),
+    // total e botão gigante de pagar embaixo. Pensado para quem tem pouca prática.
     return (
-      <main className="min-h-screen bg-accent bg-texture px-8 py-10 text-primary">
-        <section className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col justify-center">
-          <div className="mb-8 text-center">
-            <p className="text-sm font-black uppercase tracking-[0.32em] text-secondary">
-              Pagamento
-            </p>
-            <h1 className="mt-3 text-5xl font-black">Confira seu pedido</h1>
-            <p className="mt-3 text-lg text-text-muted">
-              Pague com cartão ou Pix na maquininha do{" "}
-              {currentTotemName || "Totem"}
-              {TOTEM_CASH_PAYMENT ? ", ou em dinheiro no caixa." : "."}
-            </p>
-          </div>
+      <main className="flex h-[100dvh] flex-col overflow-hidden bg-accent bg-texture px-[3vw] py-[2.5vh] text-primary">
+        <header className="shrink-0 text-center">
+          <h1 className="text-[clamp(2.5rem,5.5vh,5rem)] font-black leading-tight">
+            Confira seu pedido
+          </h1>
+        </header>
 
-          {!items.length ? (
-            <div className="mx-auto w-full max-w-xl rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-8 text-center">
-              <p className="text-xl font-bold text-primary">
-                Seu carrinho esta vazio.
-              </p>
+        {!items.length ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-[3vh] text-center">
+            <p className="text-[clamp(2rem,4vh,3.5rem)] font-black">Seu carrinho está vazio.</p>
+            <button
+              type="button"
+              onClick={() => navigate("/cardapio")}
+              className="w-full max-w-3xl rounded-3xl bg-secondary px-8 py-[3vh] text-[clamp(2rem,4vh,3.5rem)] font-black text-white shadow-card active:scale-[0.98]"
+            >
+              Voltar ao cardápio
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Itens: ocupam o espaço que sobrar */}
+            <section className="mt-[2vh] min-h-0 flex-1 overflow-y-auto rounded-3xl bg-white p-[2.5vh] shadow-card ring-1 ring-primary/5">
+              <ul className="space-y-[1.5vh]">
+                {items.map((item) => (
+                  <li
+                    key={item.key}
+                    className="flex items-start justify-between gap-4 rounded-2xl bg-accent/60 p-[2vh]"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[clamp(1.75rem,3.4vh,3rem)] font-black leading-tight">
+                        {item.nome || item.title || "Item"}
+                      </p>
+                      {item.addons?.length > 0 && (
+                        <p className="mt-1 text-[clamp(1.25rem,2.4vh,2rem)] font-bold text-secondary">
+                          {item.addons
+                            .map((addon) => `+ ${addon.nome || addon.name}`)
+                            .join("  ")}
+                        </p>
+                      )}
+                    </div>
+                    <span className="shrink-0 rounded-2xl bg-secondary px-4 py-1 text-[clamp(1.75rem,3.4vh,3rem)] font-black text-white">
+                      {item.quantity}x
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {/* Total + pagar */}
+            <section className="mt-[2vh] shrink-0 space-y-[1.8vh]">
+              <div className="flex items-center justify-between rounded-3xl bg-white px-[3vw] py-[2vh] shadow-card ring-1 ring-primary/5">
+                <span className="text-[clamp(2.25rem,5vh,4.5rem)] font-black">Total</span>
+                <span className="text-[clamp(2.75rem,6vh,5.5rem)] font-black text-secondary">
+                  {currency(subtotal)}
+                </span>
+              </div>
+
               <button
                 type="button"
-                onClick={() => navigate("/cardapio")}
-                className="mt-6 rounded-full bg-secondary px-8 py-4 text-lg font-black text-white transition hover:bg-primary"
+                disabled={!canConfirm}
+                onClick={handleTotemTerminalCheckout}
+                className="flex w-full flex-col items-center justify-center rounded-3xl bg-secondary px-6 py-[3.5vh] text-white shadow-2xl ring-8 ring-secondary/20 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Voltar ao cardapio
+                <span className="text-[clamp(2.75rem,6.5vh,6rem)] font-black uppercase leading-none">
+                  {isLoading ? "Enviando..." : "💳 Pagar"}
+                </span>
+                {!isLoading && (
+                  <span className="mt-[1vh] text-[clamp(1.5rem,3vh,2.5rem)] font-bold">
+                    Toque aqui e pague na maquininha (cartão ou Pix)
+                  </span>
+                )}
               </button>
-            </div>
-          ) : (
-            <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-              <section className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-6">
-                <h2 className="text-3xl font-black">Itens escolhidos</h2>
-                <div className="mt-5 space-y-3">
-                  {items.map((item) => (
-                    <div
-                      key={item.key}
-                      className="rounded-2xl border border-border-soft bg-accent/60 p-4"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="text-xl font-black text-primary">
-                            {item.nome || item.title || "Item"}
-                          </p>
-                          {(item.observation || item.description) && (
-                            <p className="mt-1 text-sm text-text-muted">
-                              {item.observation || item.description}
-                            </p>
-                          )}
-                          {item.addons?.length > 0 && (
-                            <p className="mt-1 text-sm font-bold text-secondary">
-                              {item.addons
-                                .map(
-                                  (addon) =>
-                                    `+ ${addon.nome || addon.name} (${currency(addon.price)})`,
-                                )
-                                .join("  ")}
-                            </p>
-                          )}
-                        </div>
-                        <span className="rounded-xl bg-secondary px-3 py-1 text-lg font-black text-white">
-                          x{item.quantity}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
 
-              <aside className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-6">
-                <h2 className="text-3xl font-black">Resumo</h2>
-                <div className="mt-5 space-y-3 text-lg">
-                  <div className="flex justify-between text-text-muted">
-                    <span>Subtotal</span>
-                    <span>{currency(subtotal)}</span>
-                  </div>
-                  <div className="flex justify-between text-text-muted">
-                    <span>Retirada</span>
-                    <span>R$ 0,00</span>
-                  </div>
-                  <div className="flex justify-between border-t border-border-soft pt-4 text-2xl font-black text-primary">
-                    <span>Total</span>
-                    <span className="text-secondary">{currency(subtotal)}</span>
-                  </div>
-                </div>
-
-                <div className="mt-6 rounded-2xl border border-border-soft bg-accent/70 p-4">
-                  <p className="text-sm font-black uppercase tracking-[0.18em] text-secondary">
-                    Maquininha Mercado Pago
-                  </p>
-                  <p className="mt-2 text-sm text-text-muted">
-                    A cobranca aparece na maquininha cadastrada no painel. O
-                    pedido entra na cozinha depois da aprovacao.
-                  </p>
-                </div>
-
+              {TOTEM_CASH_PAYMENT && (
                 <button
                   type="button"
                   disabled={!canConfirm}
-                  onClick={handleTotemTerminalCheckout}
-                  className="mt-6 w-full rounded-full bg-secondary px-6 py-5 text-xl font-black uppercase tracking-wide text-white shadow-card transition hover:bg-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={handleTotemCashCheckout}
+                  className="w-full rounded-3xl border-4 border-secondary bg-white px-6 py-[2.5vh] text-[clamp(1.75rem,3.5vh,3rem)] font-black uppercase text-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isLoading ? "Enviando..." : "💳 Pagar na maquininha"}
+                  💵 Pagar em dinheiro no caixa
                 </button>
+              )}
 
-                {TOTEM_CASH_PAYMENT && (
-                  <button
-                    type="button"
-                    disabled={!canConfirm}
-                    onClick={handleTotemCashCheckout}
-                    className="mt-3 w-full rounded-full border-2 border-secondary bg-white px-6 py-4 text-lg font-black uppercase tracking-wide text-secondary transition hover:bg-secondary hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    💵 Pagar em dinheiro no caixa
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => navigate("/cardapio")}
-                  className="mt-3 w-full rounded-full border border-border-soft bg-white px-6 py-4 text-lg font-black text-primary transition hover:border-secondary"
-                >
-                  Voltar e alterar
-                </button>
-              </aside>
-            </div>
-          )}
-        </section>
+              <button
+                type="button"
+                onClick={() => navigate("/cardapio")}
+                className="w-full rounded-3xl border-4 border-primary/15 bg-white px-6 py-[2.2vh] text-[clamp(1.5rem,3.2vh,2.75rem)] font-black text-primary active:scale-[0.98]"
+              >
+                ← Voltar e mudar o pedido
+              </button>
+            </section>
+          </>
+        )}
       </main>
     );
   }

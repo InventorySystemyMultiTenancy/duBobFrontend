@@ -9,7 +9,7 @@ import PageHeader from "../components/PageHeader.jsx";
 const PRICED_CATEGORY = /complemento milkshake|complemento acai premium/i;
 const CONFIG_CATEGORY = /sabor |complemento|adicionais/i;
 
-const SIZE_NAMES = { PEQUENA: "P", MEDIA: "M", GRANDE: "G", FAMILIA: "MG" };
+const SIZE_NAMES = { PEQUENA: "P", MEDIA: "M", GRANDE: "G", FAMILIA: "MEGA" };
 
 const currency = (value) =>
   Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

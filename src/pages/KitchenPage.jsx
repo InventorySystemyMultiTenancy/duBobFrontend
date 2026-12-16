@@ -450,6 +450,16 @@ function OrderCard({
     >
       {/* Cabeçalho: quem é e quando chegou */}
       <div className="flex items-start justify-between gap-3">
+        {/* Totem: sem "Totem 1 / Cliente"; o número do pedido fica em destaque */}
+        {isTotemOrder(order) ? (
+          <p
+            className={`font-display font-black leading-none text-secondary ${
+              largeMode ? "text-5xl" : "text-4xl"
+            }`}
+          >
+            {orderCode}
+          </p>
+        ) : (
         <div className="min-w-0">
           <h3
             className={`break-words font-display font-semibold leading-tight text-primary ${
@@ -468,6 +478,7 @@ function OrderCard({
             </p>
           )}
         </div>
+        )}
         <div className="shrink-0 text-right">
           <p
             className={`font-display font-bold leading-none text-primary ${
@@ -477,9 +488,11 @@ function OrderCard({
             {formatOrderTime(order.createdAt, now)}
           </p>
           {/* Número do pedido (loja 1–99, delivery 200–299) em destaque: é por ele que se chama o cliente */}
-          <p className="mt-1 font-display text-xl font-black leading-none text-secondary">
-            {orderCode}
-          </p>
+          {!isTotemOrder(order) && (
+            <p className="mt-1 font-display text-xl font-black leading-none text-secondary">
+              {orderCode}
+            </p>
+          )}
         </div>
       </div>
 
@@ -533,14 +546,14 @@ function OrderCard({
               <div className="flex items-start gap-3">
                 <span
                   className={`flex shrink-0 items-center justify-center rounded-full bg-secondary font-display font-bold text-white ${
-                    largeMode ? "h-12 min-w-12 px-2 text-2xl" : "h-10 min-w-10 px-2 text-lg"
+                    largeMode ? "h-14 min-w-14 px-2 text-3xl" : "h-12 min-w-12 px-2 text-2xl"
                   }`}
                 >
                   {item.quantity}×
                 </span>
                 <p
                   className={`min-w-0 flex-1 break-words font-extrabold leading-snug text-primary ${
-                    largeMode ? "text-2xl" : "text-xl"
+                    largeMode ? "text-3xl" : "text-2xl"
                   }`}
                 >
                   {getKitchenItemTitle(item, t)}
@@ -549,7 +562,7 @@ function OrderCard({
                   <img
                     src={cloudinaryImage(image, 200)}
                     alt=""
-                    className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                    className="h-20 w-20 shrink-0 rounded-xl object-cover"
                   />
                 )}
               </div>
@@ -557,7 +570,7 @@ function OrderCard({
               {fields.length > 0 && (
                 <dl
                   className={`mt-2.5 grid gap-x-3 gap-y-1 ${
-                    largeMode ? "text-lg" : "text-lg"
+                    largeMode ? "text-2xl" : "text-xl"
                   }`}
                 >
                   {fields.map((field) => (
@@ -573,7 +586,7 @@ function OrderCard({
                 <div className="mt-2.5">
                   <p
                     className={`mb-1 font-bold uppercase tracking-wide text-text-muted ${
-                      largeMode ? "text-sm" : "text-xs"
+                      largeMode ? "text-base" : "text-sm"
                     }`}
                   >
                     Complementos
@@ -583,7 +596,7 @@ function OrderCard({
                       <li
                         key={name}
                         className={`rounded-full bg-white font-bold text-primary ring-1 ring-primary/10 ${
-                          largeMode ? "px-3 py-1 text-base" : "px-3 py-1 text-sm"
+                          largeMode ? "px-4 py-1.5 text-xl" : "px-3 py-1 text-lg"
                         }`}
                       >
                         {name}
@@ -594,19 +607,19 @@ function OrderCard({
               )}
 
               {addons && (
-                <p className={`mt-2 font-bold text-secondary ${largeMode ? "text-lg" : "text-base"}`}>
+                <p className={`mt-2 font-bold text-secondary ${largeMode ? "text-2xl" : "text-xl"}`}>
                   + {addons}
                 </p>
               )}
               {removals && (
-                <p className={`mt-1 font-bold text-red-600 ${largeMode ? "text-lg" : "text-base"}`}>
+                <p className={`mt-1 font-bold text-red-600 ${largeMode ? "text-2xl" : "text-xl"}`}>
                   Sem: {removals}
                 </p>
               )}
               {observation && (
                 <p
                   className={`mt-2.5 rounded-xl border-2 border-amber-300 bg-amber-100 font-extrabold text-amber-900 ${
-                    largeMode ? "px-3 py-2 text-lg" : "px-3 py-2 text-base"
+                    largeMode ? "px-3 py-2 text-2xl" : "px-3 py-2 text-xl"
                   }`}
                 >
                   ⚠ {observation}

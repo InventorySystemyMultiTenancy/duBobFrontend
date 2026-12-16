@@ -12,7 +12,7 @@ import { TOTEM_MODE_KEY } from "./totemMode.js";
  */
 export const TOTEM_VOICE_KEY = "pc_totem_voice";
 
-const SIZE_LETTERS = { P: "pê", M: "eme", G: "gê", MG: "mega" };
+const SIZE_LETTERS = { P: "pê", M: "eme", G: "gê", MG: "mega", MEGA: "mega" };
 const FULLY_LOCALE = "pt_BR";
 const FULLY_ENGINE = "com.google.android.tts";
 
@@ -169,7 +169,7 @@ function spokenItemName(name) {
   return fixed
     .replace(/\s+-\s+/g, ", ")
     .replace(
-      /\s+(MG|P|M|G)\s*\(\d+\s*ml\)/i,
+      /\s+(MEGA|MG|P|M|G)\s*\(\d+\s*ml\)/i,
       (_, letter) => `, ${SIZE_LETTERS[letter.toUpperCase()] ?? letter}`,
     );
 }

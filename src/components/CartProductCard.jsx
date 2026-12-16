@@ -92,18 +92,21 @@ function CartProductCard({
 
       {complementOptions.length > 0 && onAddonsChange && (
         <div
-          className={`mt-4 rounded-2xl bg-secondary/10 ring-1 ring-secondary/20 ${
-            big ? "p-4" : "p-3"
+          className={`mt-4 rounded-3xl bg-secondary/10 ring-2 ring-secondary/30 ${
+            big ? "p-5" : "p-4"
           }`}
         >
           <p
             className={`font-black uppercase tracking-wide text-secondary ${
-              big ? "text-lg" : "text-[11px]"
+              big ? "text-3xl" : "text-lg"
             }`}
           >
-            Turbine seu milk shake
+            🚀 Turbine seu milk shake
           </p>
-          <div className={`mt-2 grid gap-2 ${big ? "grid-cols-2" : "grid-cols-1"}`}>
+          <p className={`mt-1 font-semibold text-primary/70 ${big ? "text-xl" : "text-sm"}`}>
+            Toque para adicionar. Toque de novo para tirar.
+          </p>
+          <div className={`mt-3 grid grid-cols-2 ${big ? "gap-3" : "gap-2"}`}>
             {complementOptions.map((option) => {
               const selected = addons.some((addon) => addon.id === option.id);
               return (
@@ -112,20 +115,25 @@ function CartProductCard({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleComplement(option)}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border-2 text-left font-bold transition ${
-                    big ? "min-h-16 px-4 py-3 text-lg" : "px-3 py-2 text-sm"
+                  className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl border-4 text-center font-black transition active:scale-[0.97] ${
+                    big ? "min-h-36 px-4 py-5 text-2xl" : "min-h-24 px-3 py-3 text-base"
                   } ${
                     selected
-                      ? "border-secondary bg-secondary text-white"
-                      : "border-primary/10 bg-white text-primary hover:border-secondary/50"
+                      ? "border-secondary bg-secondary text-white shadow-lg"
+                      : "border-secondary/30 bg-white text-primary hover:border-secondary"
                   }`}
                 >
-                  <span className="min-w-0 break-words">
-                    {selected ? "✓ " : "+ "}
-                    {option.name}
+                  <span
+                    aria-hidden="true"
+                    className={`flex items-center justify-center rounded-full font-black ${
+                      big ? "h-12 w-12 text-3xl" : "h-8 w-8 text-xl"
+                    } ${selected ? "bg-white text-secondary" : "bg-secondary text-white"}`}
+                  >
+                    {selected ? "✓" : "+"}
                   </span>
-                  <span className={`shrink-0 ${selected ? "text-white" : "text-secondary"}`}>
-                    {currency(option.price)}
+                  <span className="min-w-0 break-words leading-tight">{option.name}</span>
+                  <span className={selected ? "text-white" : "text-secondary"}>
+                    {selected ? "Adicionado" : `+ ${currency(option.price)}`}
                   </span>
                 </button>
               );
