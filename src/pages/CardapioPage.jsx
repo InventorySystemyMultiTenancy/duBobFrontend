@@ -1427,7 +1427,7 @@ function GuidedMenu({
 
               {productType === "milkshake" && step === "tamanho" && (
                 <div className={fewOptionsGrid(big, true)}>
-                  {/* Sem preço no tamanho: o valor aparece no carrinho */}
+                  {/* Preço de cada tamanho (riscado o normal quando está em promoção) */}
                   {selectedLine.sizes.map((size) => (
                     <OptionTile
                       key={size.id}
@@ -1435,6 +1435,10 @@ function GuidedMenu({
                       fill
                       title={size.label}
                       detail={size.ml}
+                      price={size.price ? fmt(size.price) : undefined}
+                      oldPrice={
+                        Number(size.originalPrice) > size.price ? fmt(size.originalPrice) : null
+                      }
                       selected={selectedMilkshakeSize?.id === size.id}
                       disabled={!isProductReady}
                       onClick={() => pickMilkshakeSize(size)}
@@ -1552,7 +1556,7 @@ function GuidedMenu({
 
               {productType === "acai" && step === "tamanho" && (
                 <div className={fewOptionsGrid(big, true)}>
-                  {/* Sem preço no tamanho: o valor aparece no carrinho */}
+                  {/* Preço de cada tamanho (riscado o normal quando está em promoção) */}
                   {acaiSizesForMode.map((size) => (
                     <OptionTile
                       key={size.id}
@@ -1560,6 +1564,10 @@ function GuidedMenu({
                       fill
                       title={size.label}
                       detail={size.ml}
+                      price={size.price ? fmt(size.price) : undefined}
+                      oldPrice={
+                        Number(size.originalPrice) > size.price ? fmt(size.originalPrice) : null
+                      }
                       selected={selectedAcaiSize?.id === size.id}
                       onClick={() => pickAcaiSize(size)}
                     />
