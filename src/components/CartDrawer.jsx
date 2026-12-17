@@ -51,6 +51,17 @@ function CartDrawer() {
       : "";
   useTotemVoice(turboPrompt);
 
+  // Totem: logo depois de colocar um milk shake, o carrinho mostra só ele
+  // (para turbinar). Os outros itens aparecem todos na tela de pagamento.
+  const justAddedMilkshake =
+    isTotemMode && backAction?.itemKey
+      ? items.find(
+          (item) => item.key === backAction.itemKey && isMilkshakeCartItem(item),
+        )
+      : null;
+  const visibleItems = justAddedMilkshake ? [justAddedMilkshake] : items;
+  const hiddenCount = items.length - visibleItems.length;
+
   const itemCount = items.reduce(
     (sum, item) => sum + Number(item.quantity || 1),
     0,
@@ -180,7 +191,7 @@ function CartDrawer() {
             </div>
           ) : (
             <div className="space-y-3">
-              {items.map((item) => (
+              {visibleItems.map((item) => (
                 <CartProductCard
                   key={item.key}
                   item={item}
@@ -207,13 +218,20 @@ function CartDrawer() {
                   }
                 />
               ))}
-              <button
-                type="button"
-                onClick={goToMenu}
-                className="ui-btn ui-btn-primary ui-btn-lg w-full"
-              >
-                {isTotemMode ? "Pedir mais um item" : "Continuar pedido"}
-              </button>
+              {hiddenCount > 0 && (
+                <p className="rounded-2xl bg-white px-4 py-3 text-center text-lg font-bold text-text-muted">
+                  + {hiddenCount} {hiddenCount === 1 ? "item que você já escolheu" : "itens que você já escolheu"} (aparecem no pagamento)
+                </p>
+              )}
+              {!isTotemMode && (
+                <button
+                  type="button"
+                  onClick={goToMenu}
+                  className="ui-btn ui-btn-primary ui-btn-lg w-full"
+                >
+                  Continuar pedido
+                </button>
+              )}
             </div>
           )}
         </div>

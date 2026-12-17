@@ -1,4 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMenuProducts } from "../lib/useMenuProducts.js";
+import {
+  MILKSHAKE_COMPLEMENT_CATEGORY,
+  isMilkshakeCartItem,
+  paidComplementOptions,
+} from "../lib/paidComplements.js";
 import CardMachineIllustration from "../components/CardMachineIllustration.jsx";
 import toast from "react-hot-toast";
 import { QRCodeSVG } from "qrcode.react";
@@ -110,7 +116,25 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
   const { t } = useTranslation();
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, clearCart, updateItem } = useCart();
+  // Totem: tocar num milk shake abre o "turbinar" ali mesmo
+  const [turboKey, setTurboKey] = useState(null);
+  const { data: menuProducts = [] } = useMenuProducts();
+  const milkshakeComplements = paidComplementOptions(
+    menuProducts,
+    MILKSHAKE_COMPLEMENT_CATEGORY,
+  );
+  const toggleTurbo = (item, option) => {
+    const addons = item.addons ?? [];
+    const next = addons.some((addon) => addon.id === option.id)
+      ? addons.filter((addon) => addon.id !== option.id)
+      : [...addons, { id: option.id, nome: option.name, price: option.price }];
+    updateItem(item.key, (current) => ({
+      ...current,
+      addons: next,
+      payload: { ...current.payload, addonIds: next.map((addon) => addon.id) },
+    }));
+  };
   const isTotemMode = localStorage.getItem("pc_totem_mode") === "true";
   const currentTotemId = localStorage.getItem(TOTEM_ID_KEY);
   const currentTotemSlug = localStorage.getItem(TOTEM_SLUG_KEY);
@@ -1046,28 +1070,72 @@ function CheckoutPage() {
             {/* Itens: ocupam o espaço que sobrar */}
             <section className="mt-[2vh] min-h-0 flex-1 overflow-y-auto rounded-3xl bg-white p-[2.5vh] shadow-card ring-1 ring-primary/5">
               <ul className="space-y-[1.5vh]">
-                {items.map((item) => (
-                  <li
-                    key={item.key}
-                    className="flex items-start justify-between gap-4 rounded-2xl bg-accent/60 p-[2vh]"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[clamp(1.75rem,3.4vh,3rem)] font-black leading-tight">
-                        {item.nome || item.title || "Item"}
-                      </p>
-                      {item.addons?.length > 0 && (
-                        <p className="mt-1 text-[clamp(1.25rem,2.4vh,2rem)] font-bold text-secondary">
-                          {item.addons
-                            .map((addon) => `+ ${addon.nome || addon.name}`)
-                            .join("  ")}
-                        </p>
+                {items.map((item) => {
+                  const canTurbo =
+                    isMilkshakeCartItem(item) && milkshakeComplements.length > 0;
+                  const isOpen = canTurbo && turboKey === item.key;
+                  return (
+                    <li key={item.key} className="rounded-2xl bg-accent/60 p-[2vh]">
+                      <button
+                        type="button"
+                        disabled={!canTurbo}
+                        onClick={() => setTurboKey(isOpen ? null : item.key)}
+                        className="flex w-full items-start justify-between gap-4 text-left disabled:cursor-default"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[clamp(1.75rem,3.4vh,3rem)] font-black leading-tight">
+                            {item.nome || item.title || "Item"}
+                          </p>
+                          {item.addons?.length > 0 && (
+                            <p className="mt-1 text-[clamp(1.25rem,2.4vh,2rem)] font-bold text-secondary">
+                              {item.addons
+                                .map((addon) => `+ ${addon.nome || addon.name}`)
+                                .join("  ")}
+                            </p>
+                          )}
+                          {canTurbo && (
+                            <span className="mt-[1vh] inline-block rounded-full bg-secondary px-4 py-1 text-[clamp(1.1rem,2.2vh,1.75rem)] font-black text-white">
+                              {isOpen ? "✓ Pronto" : "🚀 Toque para turbinar"}
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 rounded-2xl bg-secondary px-4 py-1 text-[clamp(1.75rem,3.4vh,3rem)] font-black text-white">
+                          {item.quantity}x
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="mt-[1.5vh] grid grid-cols-2 gap-3">
+                          {milkshakeComplements.map((option) => {
+                            const selected = (item.addons ?? []).some(
+                              (addon) => addon.id === option.id,
+                            );
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => toggleTurbo(item, option)}
+                                className={`flex flex-col items-center justify-center rounded-2xl border-4 px-3 py-[1.5vh] text-center font-black active:scale-[0.97] ${
+                                  selected
+                                    ? "border-secondary bg-secondary text-white"
+                                    : "border-secondary/30 bg-white text-primary"
+                                }`}
+                              >
+                                <span className="text-[clamp(1.4rem,2.8vh,2.4rem)] leading-tight">
+                                  {selected ? "✓ " : "+ "}
+                                  {option.name}
+                                </span>
+                                <span className={`text-[clamp(1.2rem,2.4vh,2rem)] ${selected ? "text-white" : "text-secondary"}`}>
+                                  {selected ? "Adicionado" : `+ ${currency(option.price)}`}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
-                    </div>
-                    <span className="shrink-0 rounded-2xl bg-secondary px-4 py-1 text-[clamp(1.75rem,3.4vh,3rem)] font-black text-white">
-                      {item.quantity}x
-                    </span>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
 

@@ -862,6 +862,7 @@ function GuidedMenu({
     if (itemKey) {
       setBackAction({
         type: restore.backType ?? restore.type,
+        itemKey, // totem: o carrinho mostra só este item recém-adicionado
         run: () => undoLastItem({ itemKey, restore }),
       });
     }
