@@ -781,84 +781,59 @@ function CheckoutPage() {
   }
 
   if (isTotemMode && doneTotemOrder) {
-    const isCash = !paidTotemOrder;
+    // Pagamento aprovado: tela cheia, número enorme; tocar na tela volta ao início
     return (
-      <main className="flex min-h-screen items-center justify-center bg-accent bg-texture px-8 py-10 text-primary">
-        <section className="w-full max-w-2xl rounded-2xl border border-border-soft bg-white p-10 text-center shadow-card">
-          <p className="text-sm font-black uppercase tracking-[0.32em] text-secondary">
-            {isCash ? "Pagamento no caixa" : "Pagamento aprovado"}
+      <main
+        role="button"
+        tabIndex={0}
+        onClick={finishTotemOrder}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") finishTotemOrder();
+        }}
+        className="flex h-[100dvh] cursor-pointer flex-col items-center justify-center gap-[3vh] overflow-hidden bg-secondary px-[5vw] py-[3vh] text-center text-white"
+      >
+        <p className="text-[clamp(5rem,12vh,10rem)] leading-none" aria-hidden="true">✅</p>
+        <h1 className="text-[clamp(3.5rem,9vh,8rem)] font-black uppercase leading-none">
+          Pagamento aprovado!
+        </h1>
+        <p className="text-[clamp(1.75rem,4vh,3.5rem)] font-bold leading-tight">
+          Seu pedido já foi para a cozinha
+        </p>
+        <div className="w-full max-w-4xl rounded-3xl bg-white px-6 py-[3vh] text-primary shadow-2xl">
+          <p className="text-[clamp(1.5rem,3vh,2.5rem)] font-black uppercase tracking-widest text-text-muted">
+            Seu número
           </p>
-          <h1 className="mt-3 text-5xl font-black">
-            {isCash ? "Dirija-se ao caixa" : "Pedido recebido"}
-          </h1>
-          {isCash && (
-            <p className="mt-4 text-xl font-bold text-text-muted">
-              Pague{" "}
-              <span className="text-secondary">
-                {currency(doneTotemOrder.total)}
-              </span>{" "}
-              em dinheiro no caixa e informe o número abaixo.
-            </p>
-          )}
-          <div className="mt-8 rounded-2xl border border-border-soft bg-accent/70 p-6">
-            <p className="text-sm font-black uppercase tracking-[0.22em] text-text-muted">
-              Numero do pedido
-            </p>
-            <p className="mt-2 text-6xl font-black text-secondary">
-              {orderNumber(doneTotemOrder)}
-            </p>
-            <p className="mt-5 text-sm font-black uppercase tracking-[0.22em] text-text-muted">
-              Nome
-            </p>
-            <p className="mt-2 text-3xl font-black text-primary">
-              {user?.name || "Cliente"}
-            </p>
-          </div>
-          <p className="mt-6 text-lg text-text-muted">
-            {isCash
-              ? "Seu pedido vai para a cozinha assim que o caixa receber o pagamento."
-              : "Seu pedido foi enviado para a cozinha."}
+          <p className="text-[clamp(6rem,16vh,13rem)] font-black leading-none text-secondary">
+            {orderNumber(doneTotemOrder)}
           </p>
-          {printStatus === "printing" && (
-            <p className="mt-4 text-lg font-bold text-text-muted">
-              Imprimindo seu comprovante...
-            </p>
+          {user?.name && (
+            <p className="mt-[1vh] text-[clamp(1.75rem,3.5vh,3rem)] font-black">{user.name}</p>
           )}
-          {printStatus === "ok" && (
-            <p className="mt-4 text-lg font-bold text-secondary">
-              Retire seu comprovante abaixo da tela.
-            </p>
-          )}
-          {printStatus === "unavailable" && (
-            <p className="mt-4 text-base font-bold text-text-muted">
-              Comprovante não impresso neste aparelho. Guarde o número da tela.
-            </p>
-          )}
-          {printStatus === "error" && (
-            <div className="mt-4">
-              <p className="text-lg font-bold text-red-600">
-                Não foi possível imprimir. Guarde o número da tela.
-              </p>
-              <button
-                type="button"
-                onClick={() => printReceipt(doneTotemOrder)}
-                className="mt-3 rounded-full border-2 border-secondary px-8 py-3 text-lg font-black uppercase text-secondary"
-              >
-                Tentar imprimir de novo
-              </button>
-            </div>
-          )}
+        </div>
+        <p className="text-[clamp(1.5rem,3.4vh,3rem)] font-black">
+          {printStatus === "printing"
+            ? "🖨️ Imprimindo o comprovante..."
+            : printStatus === "ok"
+              ? "🧾 Pegue o comprovante embaixo da tela"
+              : printStatus === "error" || printStatus === "unavailable"
+                ? "Guarde o número acima para retirar o pedido"
+                : "Aguarde chamarem o seu número"}
+        </p>
+        {printStatus === "error" && (
           <button
             type="button"
-            onClick={finishTotemOrder}
-            className="mt-8 rounded-full bg-secondary px-10 py-5 text-xl font-black uppercase tracking-wide text-white transition hover:bg-primary"
+            onClick={(event) => {
+              event.stopPropagation();
+              printReceipt(doneTotemOrder);
+            }}
+            className="rounded-3xl bg-white px-10 py-[2vh] text-[clamp(1.5rem,3vh,2.5rem)] font-black uppercase text-secondary"
           >
-            Novo atendimento
+            Imprimir de novo
           </button>
-          <p className="mt-4 text-base font-bold text-text-muted">
-            Voltando ao início em {doneSecondsLeft}s
-          </p>
-        </section>
+        )}
+        <p className="text-[clamp(1.25rem,2.6vh,2.25rem)] font-bold opacity-90">
+          Toque na tela para terminar · volta sozinho em {doneSecondsLeft}s
+        </p>
       </main>
     );
   }
