@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import CardMachineIllustration from "../components/CardMachineIllustration.jsx";
 import toast from "react-hot-toast";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -858,6 +859,72 @@ function CheckoutPage() {
             Voltando ao início em {doneSecondsLeft}s
           </p>
         </section>
+      </main>
+    );
+  }
+
+  // Totem esperando a maquininha: tela cheia com o desenho da maquininha
+  // e uma seta verde apontando para o botão verde.
+  if (waitingOrderId && isTotemMode) {
+    return (
+      <main className="flex h-[100dvh] flex-col items-center overflow-hidden bg-white px-[4vw] py-[2.5vh] text-center text-primary">
+        <h1 className="shrink-0 text-[clamp(2.5rem,6vh,5.5rem)] font-black leading-tight">
+          {manualCharge ? (
+            <>
+              Digite{" "}
+              <span className="text-secondary">{currency(manualCharge.amount)}</span>{" "}
+              na maquininha
+            </>
+          ) : (
+            "Pague na maquininha"
+          )}
+        </h1>
+        <p className="mt-[1vh] shrink-0 text-[clamp(1.75rem,4vh,3.5rem)] font-black leading-tight text-green-700">
+          {manualCharge ? "Depois aperte o botão VERDE 👇" : "Aperte o botão VERDE 👇"}
+        </p>
+
+        <CardMachineIllustration className="my-[1.5vh] min-h-0 w-full max-w-5xl flex-1" />
+
+        <p className="shrink-0 text-[clamp(1.25rem,2.6vh,2.25rem)] font-bold text-text-muted">
+          Depois aproxime, insira ou passe o cartão. Assim que aprovar, aparece o número do pedido.
+        </p>
+
+        <div className="mt-[2vh] w-full max-w-4xl shrink-0">
+          {confirmCancel ? (
+            <div className="space-y-[1.5vh]">
+              <p className="text-[clamp(1.75rem,3.5vh,3rem)] font-black">Cancelar o pagamento?</p>
+              <div className="flex gap-4">
+                <button
+                  type="button"
+                  disabled={cancelTerminalMutation.isPending}
+                  onClick={() => setConfirmCancel(false)}
+                  className="w-1/2 rounded-3xl border-4 border-primary/15 py-[2.2vh] text-[clamp(1.5rem,3.2vh,2.75rem)] font-black disabled:opacity-50"
+                >
+                  Não
+                </button>
+                <button
+                  type="button"
+                  disabled={cancelTerminalMutation.isPending}
+                  onClick={() => cancelTerminalMutation.mutate(waitingOrderId)}
+                  className="w-1/2 rounded-3xl bg-red-600 py-[2.2vh] text-[clamp(1.5rem,3.2vh,2.75rem)] font-black text-white disabled:opacity-60"
+                >
+                  {cancelTerminalMutation.isPending ? "Cancelando..." : "Sim, cancelar"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmCancel(true)}
+              className="w-full rounded-3xl border-4 border-red-200 bg-white py-[2vh] text-[clamp(1.5rem,3vh,2.5rem)] font-black text-red-600"
+            >
+              Cancelar pagamento
+            </button>
+          )}
+          <p className="mt-[1vh] font-mono text-[clamp(1rem,1.8vh,1.5rem)] text-smoke">
+            Pedido: {orderNumber({ id: waitingOrderId, number: waitingOrderNumber })}
+          </p>
+        </div>
       </main>
     );
   }
