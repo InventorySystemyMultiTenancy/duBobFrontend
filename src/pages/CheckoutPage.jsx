@@ -33,10 +33,10 @@ import PageHeader from "../components/PageHeader.jsx";
 import { orderNumber } from "../lib/orderNumber.js";
 const POLL_INTERVAL_MS = 4000;
 const TOTEM_DONE_SECONDS = 20;
-// Totem sem internet: o aviso "leve o papel ao caixa" fica 15 s na tela.
+// Totem sem internet ou dinheiro: o aviso "vá ao caixa" fica 15 s na tela.
 const TOTEM_OFFLINE_DONE_SECONDS = 15;
-// Pagar em dinheiro no caixa pelo totem: desligado por enquanto
-const TOTEM_CASH_PAYMENT = false;
+// Pagar em dinheiro no caixa pelo totem
+const TOTEM_CASH_PAYMENT = true;
 
 const currency = (v) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -149,18 +149,21 @@ function CheckoutPage() {
     navigate(currentTotemPath, { replace: true });
   }, [logout, clearCart, navigate, currentTotemPath]);
 
+  const isCashDone = !!cashTotemOrder && !paidTotemOrder;
   // Pedido pago no totem: a tela de confirmação volta sozinha para o início
   useEffect(() => {
     if (!isTotemMode || !doneTotemOrder) return undefined;
     setDoneSecondsLeft(
-      doneTotemOrder.offline ? TOTEM_OFFLINE_DONE_SECONDS : TOTEM_DONE_SECONDS,
+      doneTotemOrder.offline || isCashDone
+        ? TOTEM_OFFLINE_DONE_SECONDS // sem internet e dinheiro: 15 s (toque volta na hora)
+        : TOTEM_DONE_SECONDS,
     );
     const intervalId = setInterval(
       () => setDoneSecondsLeft((current) => Math.max(0, current - 1)),
       1000,
     );
     return () => clearInterval(intervalId);
-  }, [isTotemMode, doneTotemOrder]);
+  }, [isTotemMode, doneTotemOrder, isCashDone]);
 
   useEffect(() => {
     if (doneTotemOrder && doneSecondsLeft === 0) finishTotemOrder();
@@ -720,6 +723,62 @@ function CheckoutPage() {
     );
   }
 
+  if (isTotemMode && cashTotemOrder && !paidTotemOrder) {
+    // Dinheiro: tela cheia mandando ao caixa; tocar em qualquer lugar volta ao início
+    return (
+      <main
+        role="button"
+        tabIndex={0}
+        onClick={finishTotemOrder}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") finishTotemOrder();
+        }}
+        className="flex h-[100dvh] cursor-pointer flex-col items-center justify-center gap-[3vh] overflow-hidden bg-emerald-600 px-[5vw] py-[3vh] text-center text-white"
+      >
+        <p className="text-[clamp(5rem,12vh,10rem)] leading-none" aria-hidden="true">💵</p>
+        <h1 className="text-[clamp(3.5rem,9vh,8rem)] font-black uppercase leading-none">
+          Vá até o caixa
+        </h1>
+        <p className="text-[clamp(1.75rem,4vh,3.5rem)] font-bold leading-tight">
+          Pague <span className="font-black">{currency(cashTotemOrder.total)}</span> em dinheiro
+          <br />e entregue a notinha
+        </p>
+        <div className="w-full max-w-4xl rounded-3xl bg-white px-6 py-[3vh] text-primary shadow-2xl">
+          <p className="text-[clamp(1.5rem,3vh,2.5rem)] font-black uppercase tracking-widest text-text-muted">
+            Seu número
+          </p>
+          <p className="text-[clamp(6rem,16vh,13rem)] font-black leading-none text-secondary">
+            {orderNumber(cashTotemOrder)}
+          </p>
+        </div>
+        <p className="text-[clamp(1.5rem,3.4vh,3rem)] font-black">
+          {printStatus === "printing"
+            ? "🖨️ Imprimindo a notinha..."
+            : printStatus === "ok"
+              ? "🧾 Pegue a notinha embaixo da tela"
+              : printStatus === "error" || printStatus === "unavailable"
+                ? "Não saiu a notinha: fale o número acima no caixa"
+                : ""}
+        </p>
+        {printStatus === "error" && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              printReceipt(cashTotemOrder);
+            }}
+            className="rounded-3xl bg-white px-10 py-[2vh] text-[clamp(1.5rem,3vh,2.5rem)] font-black uppercase text-emerald-700"
+          >
+            Imprimir de novo
+          </button>
+        )}
+        <p className="text-[clamp(1.25rem,2.6vh,2.25rem)] font-bold opacity-90">
+          Toque na tela para terminar · volta sozinho em {doneSecondsLeft}s
+        </p>
+      </main>
+    );
+  }
+
   if (isTotemMode && doneTotemOrder) {
     const isCash = !paidTotemOrder;
     return (
@@ -1000,9 +1059,14 @@ function CheckoutPage() {
                   type="button"
                   disabled={!canConfirm}
                   onClick={handleTotemCashCheckout}
-                  className="w-full rounded-3xl border-4 border-secondary bg-white px-6 py-[2.5vh] text-[clamp(1.75rem,3.5vh,3rem)] font-black uppercase text-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex w-full flex-col items-center justify-center rounded-3xl border-[6px] border-emerald-600 bg-white px-6 py-[2.8vh] text-emerald-700 shadow-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  💵 Pagar em dinheiro no caixa
+                  <span className="text-[clamp(2.25rem,5vh,4.5rem)] font-black uppercase leading-none">
+                    💵 Pagar em dinheiro
+                  </span>
+                  <span className="mt-[1vh] text-[clamp(1.25rem,2.6vh,2.25rem)] font-bold">
+                    Toque aqui e pague no caixa
+                  </span>
                 </button>
               )}
 
