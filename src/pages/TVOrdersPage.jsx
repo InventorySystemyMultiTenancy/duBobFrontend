@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
 import { getCustomerName, isCounterOrder } from "../lib/orderCustomer.js";
@@ -11,6 +11,8 @@ import {
 import { useLiveState } from "../lib/useLiveState.js";
 import { useRealtimeStatus } from "../lib/realtimeStatus.js";
 import { useKioskScreen } from "../lib/useKioskScreen.js";
+import { playReadyChime, unlockReadyChime } from "../lib/readyChime.js";
+import { speakText } from "../lib/totemVoice.js";
 
 // Retirada (totem/balcão) pronta pula o PRONTO e fica em SAIU_PARA_ENTREGA
 // esperando o cliente: na TV ela também aparece como pronta.
@@ -63,6 +65,15 @@ function getOrderDetail(order) {
   if (order.mesaId) return "Mesa";
   if (order.comandaId) return "Comanda";
   return "Entrega";
+}
+
+// O que a TV fala quando o pedido fica pronto: "Pedido número 18, João"
+function spokenReady(order) {
+  if (order.mesa?.number) return `Mesa ${order.mesa.number}`;
+  if (order.comanda?.number) return `Comanda ${order.comanda.number}`;
+  const number = orderNumber(order).replace(/^#/, "");
+  const name = getCustomerName(order);
+  return `Pedido número ${number}${name ? `, ${name}` : ""}`;
 }
 
 function OrderTile({ order }) {
@@ -167,6 +178,37 @@ export default function TVOrdersPage() {
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
     [now, orders],
   );
+
+  // Pedido que acabou de ficar pronto: toca o som e fala o número.
+  // Na primeira carga só anota os que já estavam prontos (sem barulho).
+  const announcedRef = useRef(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const readyNow = visibleOrders.filter((order) => getTvStatus(order) === "PRONTO");
+    if (announcedRef.current === null) {
+      announcedRef.current = new Set(readyNow.map((order) => order.id));
+      return;
+    }
+    const fresh = readyNow.filter((order) => !announcedRef.current.has(order.id));
+    if (!fresh.length) return;
+    fresh.forEach((order) => announcedRef.current.add(order.id));
+    const text = `${fresh.map(spokenReady).join(". ")}. ${
+      fresh.length > 1 ? "Estão prontos" : "Está pronto"
+    }. Pode retirar no balcão.`;
+    const delay = playReadyChime();
+    window.setTimeout(() => speakText(text), delay);
+  }, [isLoading, visibleOrders]);
+
+  // O navegador só libera o som depois de um toque/tecla na tela
+  useEffect(() => {
+    const unlock = () => unlockReadyChime();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   const preparing = visibleOrders.filter(
     (order) => getTvStatus(order) === "PREPARANDO",

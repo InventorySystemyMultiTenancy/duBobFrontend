@@ -71,7 +71,12 @@ function speakWithFully(fully, text) {
 
 export function speakTotem(text) {
   if (!text || !isVoiceOn()) return;
+  speakText(text);
+}
 
+// Fala sem depender do modo totem (usado pela TV de pedidos).
+export function speakText(text) {
+  if (!text) return;
   const fully = fullyApi();
   if (fully) {
     speakWithFully(fully, text);
