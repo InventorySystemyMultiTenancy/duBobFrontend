@@ -8,6 +8,7 @@ const ROLE_HOME = {
   COZINHA_DELIVERY: "/cozinha-delivery",
   PAINEL_DELIVERY: "/painel-delivery",
   TV: "/tv",
+  CAIXA: "/caixa",
   MOTOBOY: "/motoboy",
   CLIENTE: "/cardapio",
 };

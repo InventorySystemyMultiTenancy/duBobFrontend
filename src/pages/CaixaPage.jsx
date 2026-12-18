@@ -116,6 +116,88 @@ function formatTime(value) {
   });
 }
 
+// Pedido do totem para pagar em dinheiro: número e valor bem grandes e um
+// botão só ("Recebi"), com confirmação para não dar baixa por engano.
+function TotemCashCard({ order, onReceive, disabled }) {
+  const [confirming, setConfirming] = useState(false);
+  const isOffline = Boolean(order.externalPayload?.offline);
+  return (
+    <article className="flex flex-col rounded-3xl border-4 border-emerald-500 bg-white p-6 shadow-card">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-black uppercase tracking-widest text-gray-500">
+            Número do pedido
+          </p>
+          <p className="font-display text-6xl font-black leading-none text-secondary">
+            {orderNumber(order)}
+          </p>
+          <p className="mt-2 text-lg font-bold text-gray-600">
+            {order.user?.name && order.user.name !== "Cliente" ? `${order.user.name} · ` : ""}
+            {isOffline ? "📵 Papel do totem sem internet" : "Totem"} · {formatTime(order.createdAt)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-sm font-black uppercase tracking-widest text-gray-500">Receber</p>
+          <p className="text-5xl font-black leading-none text-emerald-700">
+            {currency(order.total)}
+          </p>
+        </div>
+      </div>
+
+      <ul className="mt-4 space-y-1.5">
+        {(order.items ?? []).map((item) => (
+          <li
+            key={item.id}
+            className="rounded-2xl bg-accent/60 px-4 py-2 text-lg font-bold text-gray-900"
+          >
+            {item.quantity}x {item.product?.name ?? item.productName ?? "Item"}
+          </li>
+        ))}
+      </ul>
+
+      {confirming ? (
+        <div className="mt-5 rounded-3xl bg-emerald-50 p-4 text-center">
+          <p className="text-xl font-black text-emerald-900">
+            Recebeu {currency(order.total)} do pedido {orderNumber(order)}?
+          </p>
+          <div className="mt-3 flex gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="w-1/2 rounded-2xl border-2 border-gray-300 bg-white py-4 text-xl font-black text-gray-700"
+            >
+              Não
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setConfirming(false);
+                onReceive(order);
+              }}
+              className="w-1/2 rounded-2xl bg-emerald-600 py-4 text-xl font-black text-white disabled:opacity-50"
+            >
+              Sim, recebi
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setConfirming(true)}
+          className="mt-5 w-full rounded-3xl bg-emerald-600 py-5 text-2xl font-black uppercase text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+        >
+          💵 Recebi o dinheiro
+        </button>
+      )}
+      <p className="mt-2 text-center text-sm font-bold text-gray-500">
+        Depois de receber, o pedido vai para a cozinha.
+      </p>
+    </article>
+  );
+}
+
 function PendingOrderCard({ order, onPay, onRelease, onCancel, disabled }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const origin = getOrigin(order);
@@ -249,12 +331,15 @@ function PendingOrderCard({ order, onPay, onRelease, onCancel, disabled }) {
 }
 
 export default function CaixaPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const [originFilter, setOriginFilter] = useState("TODOS");
   const [comandaSearch, setComandaSearch] = useState("");
   // Mesa, comanda, entrega e iFood ficam escondidos (só aparecem se pedir)
   const [showOthers, setShowOthers] = useState(false);
+  const [numberSearch, setNumberSearch] = useState("");
+  // Login "Caixa": só o totem em dinheiro e o pedido do balcão
+  const isCaixaOnly = user?.role === "CAIXA";
 
   const { data: allOrders = [], isLoading, isError } = useQuery({
     queryKey: ["caixa-pending-payments"],
@@ -345,6 +430,18 @@ export default function CaixaPage() {
     });
   }, [comandaSearch, orders, originFilter]);
 
+  // Totem em dinheiro: baixa direto como dinheiro (sem perguntar a forma)
+  const handleReceiveCash = (order) =>
+    markPaid.mutate({ orderId: order.id, paymentMethod: "DINHEIRO" });
+
+  const visibleOrders = useMemo(() => {
+    const digits = numberSearch.replace(/\D/g, "");
+    if (showOthers || !digits) return filteredOrders;
+    return filteredOrders.filter((order) =>
+      orderNumber(order).replace(/\D/g, "").includes(digits),
+    );
+  }, [filteredOrders, numberSearch, showOthers]);
+
   const handlePay = async (order) => {
     const paymentMethod = await askPaymentMethod({
       title: `Baixar ${getOrigin(order).title}`,
@@ -368,7 +465,7 @@ export default function CaixaPage() {
   return (
     <main className="min-h-screen text-gray-900">
       <PageHeader
-        backTo={getRoleHome(user)}
+        backTo={user?.role === "CAIXA" ? undefined : getRoleHome(user)}
         title="Caixa"
         subtitle="Pedidos do totem para pagar em dinheiro e pedido para cliente do balcão."
         actions={
@@ -376,9 +473,15 @@ export default function CaixaPage() {
             <Link to="/caixa/novo-pedido" className="ui-btn ui-btn-primary">
               + Novo pedido
             </Link>
-            <Link to="/comandas" className="ui-btn ui-btn-on-dark">
-              Comandas
-            </Link>
+            {isCaixaOnly ? (
+              <button type="button" onClick={logout} className="ui-btn ui-btn-on-dark">
+                Sair
+              </button>
+            ) : (
+              <Link to="/comandas" className="ui-btn ui-btn-on-dark">
+                Comandas
+              </Link>
+            )}
           </div>
         }
       />
@@ -413,7 +516,7 @@ export default function CaixaPage() {
           <h2 className="text-xl font-black uppercase text-primary">
             {showOthers ? "Todos os pendentes" : "💵 Totem: pagar em dinheiro"}
           </h2>
-          {(othersCount > 0 || showOthers) && (
+          {!isCaixaOnly && (othersCount > 0 || showOthers) && (
             <button
               type="button"
               onClick={() => setShowOthers((value) => !value)}
@@ -425,6 +528,24 @@ export default function CaixaPage() {
             </button>
           )}
         </div>
+
+        {!showOthers && (
+          <div className="mb-6 rounded-3xl bg-white p-5 shadow-card ring-1 ring-primary/5">
+            <ol className="grid gap-2 text-lg font-bold text-gray-700 sm:grid-cols-3">
+              <li>1️⃣ O cliente fala o <b>número</b> do pedido</li>
+              <li>2️⃣ Receba o <b>dinheiro</b></li>
+              <li>3️⃣ Toque em <b>Recebi o dinheiro</b></li>
+            </ol>
+            <input
+              type="search"
+              inputMode="numeric"
+              value={numberSearch}
+              onChange={(event) => setNumberSearch(event.target.value)}
+              placeholder="Digite o número do pedido"
+              className="mt-4 w-full rounded-2xl border-2 border-gray-200 bg-white px-5 py-4 text-2xl font-black text-gray-800 outline-none placeholder:font-semibold placeholder:text-gray-400 focus:border-secondary"
+            />
+          </div>
+        )}
 
         {showOthers && (
         <div className="mb-6 space-y-3">
@@ -462,10 +583,14 @@ export default function CaixaPage() {
           <div className="rounded-3xl border border-red-200 bg-red-50 p-10 text-center font-bold text-red-600">
             Nao foi possivel carregar os pagamentos pendentes.
           </div>
-        ) : !filteredOrders.length ? (
+        ) : !visibleOrders.length ? (
           <div className="rounded-3xl border border-dashed border-gray-300 bg-white/70 p-16 text-center">
             <p className="text-3xl font-black uppercase text-primary">
-              {showOthers ? "Sem pagamentos pendentes" : "Nenhum pedido do totem em dinheiro"}
+              {showOthers
+                ? "Sem pagamentos pendentes"
+                : numberSearch
+                  ? "Nenhum pedido com esse número"
+                  : "Nenhum pedido do totem em dinheiro"}
             </p>
             <p className="mt-2 text-sm text-gray-500">
               Quando um cliente escolher pagar em dinheiro no totem, o pedido aparece aqui.
@@ -473,7 +598,15 @@ export default function CaixaPage() {
           </div>
         ) : (
           <section className="grid gap-4 xl:grid-cols-2">
-            {filteredOrders.map((order) => (
+            {visibleOrders.map((order) =>
+              !showOthers ? (
+                <TotemCashCard
+                  key={order.id}
+                  order={order}
+                  onReceive={handleReceiveCash}
+                  disabled={markPaid.isPending}
+                />
+              ) : (
               <PendingOrderCard
                 key={order.id}
                 order={order}
@@ -494,7 +627,8 @@ export default function CaixaPage() {
                   cancelOrder.isPending
                 }
               />
-            ))}
+              ),
+            )}
           </section>
         )}
       </div>

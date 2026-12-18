@@ -200,6 +200,16 @@ function AppRoutes() {
           }
         >
           <Route path="/comandas" element={<ComandasPage />} />
+        </Route>
+
+        {/* Login "Caixa" só abre estas duas telas */}
+        <Route
+          element={
+            <PrivateRoute
+              allowedRoles={["ADMIN", "FUNCIONARIO", "ATENDENTE", "CAIXA"]}
+            />
+          }
+        >
           <Route path="/caixa" element={<CaixaPage />} />
           <Route path="/caixa/novo-pedido" element={<CaixaNovoPedidoPage />} />
         </Route>

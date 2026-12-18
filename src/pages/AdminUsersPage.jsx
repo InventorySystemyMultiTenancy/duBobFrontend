@@ -14,6 +14,12 @@ const ROLES = [
     fallback: "Atendente",
   },
   {
+    value: "CAIXA",
+    emoji: "CX",
+    key: "ADMIN_USERS_ROLE_CAIXA",
+    fallback: "Caixa (só a tela do Caixa)",
+  },
+  {
     value: "MOTOBOY",
     emoji: "MB",
     key: "ADMIN_USERS_ROLE_MOTOBOY",
