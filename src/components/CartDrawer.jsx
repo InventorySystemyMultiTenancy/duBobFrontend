@@ -51,15 +51,13 @@ function CartDrawer() {
       : "";
   useTotemVoice(turboPrompt);
 
-  // Totem: logo depois de colocar um milk shake, o carrinho mostra só ele
-  // (para turbinar). Os outros itens aparecem todos na tela de pagamento.
-  const justAddedMilkshake =
+  // Totem: logo depois de colocar qualquer item, o carrinho mostra só ele
+  // (o milk shake com o turbinar). Todos aparecem juntos na tela de pagamento.
+  const justAddedItem =
     isTotemMode && backAction?.itemKey
-      ? items.find(
-          (item) => item.key === backAction.itemKey && isMilkshakeCartItem(item),
-        )
+      ? items.find((item) => item.key === backAction.itemKey)
       : null;
-  const visibleItems = justAddedMilkshake ? [justAddedMilkshake] : items;
+  const visibleItems = justAddedItem ? [justAddedItem] : items;
   const hiddenCount = items.length - visibleItems.length;
 
   const itemCount = items.reduce(
