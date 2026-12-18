@@ -24,6 +24,15 @@ function isTotemOrder(order) {
   );
 }
 
+// O caixa mostra só o que o cliente do totem vem pagar em dinheiro
+// (e o papel do totem sem internet). O resto tem tela própria.
+function isTotemCashOrder(order) {
+  return (
+    isTotemOrder(order) &&
+    (order.paymentMethod === "DINHEIRO" || Boolean(order.externalPayload?.offline))
+  );
+}
+
 const PAYMENT_METHOD_LABEL = {
   DINHEIRO: "💵 Paga em dinheiro",
   PRESENCIAL: "💵 Paga na entrega",
@@ -244,13 +253,20 @@ export default function CaixaPage() {
   const queryClient = useQueryClient();
   const [originFilter, setOriginFilter] = useState("TODOS");
   const [comandaSearch, setComandaSearch] = useState("");
+  // Mesa, comanda, entrega e iFood ficam escondidos (só aparecem se pedir)
+  const [showOthers, setShowOthers] = useState(false);
 
-  const { data: orders = [], isLoading, isError } = useQuery({
+  const { data: allOrders = [], isLoading, isError } = useQuery({
     queryKey: ["caixa-pending-payments"],
     queryFn: async () =>
       (await api.get("/orders/pending-payments")).data?.data ?? [],
     refetchInterval: 20_000,
   });
+  const orders = useMemo(
+    () => (showOthers ? allOrders : allOrders.filter(isTotemCashOrder)),
+    [allOrders, showOthers],
+  );
+  const othersCount = allOrders.length - allOrders.filter(isTotemCashOrder).length;
 
   const markPaid = useMutation({
     mutationFn: async ({ orderId, paymentMethod }) =>
@@ -354,7 +370,7 @@ export default function CaixaPage() {
       <PageHeader
         backTo={getRoleHome(user)}
         title="Caixa"
-        subtitle="Todos os pedidos em aberto para receber e dar baixa."
+        subtitle="Pedidos do totem para pagar em dinheiro e pedido para cliente do balcão."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link to="/caixa/novo-pedido" className="ui-btn ui-btn-primary">
@@ -367,6 +383,12 @@ export default function CaixaPage() {
         }
       />
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+        <Link
+          to="/caixa/novo-pedido"
+          className="mb-5 flex items-center justify-center gap-3 rounded-3xl bg-secondary px-6 py-6 text-center text-2xl font-black uppercase text-white shadow-card transition hover:bg-primary sm:text-3xl"
+        >
+          🧾 Fazer pedido para cliente do caixa
+        </Link>
 
         <section className="mb-5 grid gap-4 md:grid-cols-2">
           <div className="rounded-3xl border border-red-200 bg-white p-5 shadow-sm">
@@ -379,7 +401,7 @@ export default function CaixaPage() {
           </div>
           <div className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-5">
             <p className="text-sm font-bold uppercase tracking-widest text-smoke">
-              Pedidos pendentes
+              {showOthers ? "Pedidos pendentes" : "Totem para pagar em dinheiro"}
             </p>
             <p className="mt-1 text-5xl font-black text-primary">
               {totals.count}
@@ -387,6 +409,24 @@ export default function CaixaPage() {
           </div>
         </section>
 
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-black uppercase text-primary">
+            {showOthers ? "Todos os pendentes" : "💵 Totem: pagar em dinheiro"}
+          </h2>
+          {(othersCount > 0 || showOthers) && (
+            <button
+              type="button"
+              onClick={() => setShowOthers((value) => !value)}
+              className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-600"
+            >
+              {showOthers
+                ? "Ver só o totem em dinheiro"
+                : `Ver outros pendentes (${othersCount}): mesa, comanda, entrega`}
+            </button>
+          )}
+        </div>
+
+        {showOthers && (
         <div className="mb-6 space-y-3">
           <input
             type="search"
@@ -412,6 +452,7 @@ export default function CaixaPage() {
             ))}
           </div>
         </div>
+        )}
 
         {isLoading ? (
           <div className="rounded-3xl border border-gray-200 bg-white p-10 text-center font-bold text-gray-500">
@@ -424,11 +465,10 @@ export default function CaixaPage() {
         ) : !filteredOrders.length ? (
           <div className="rounded-3xl border border-dashed border-gray-300 bg-white/70 p-16 text-center">
             <p className="text-3xl font-black uppercase text-primary">
-              Sem pagamentos pendentes
+              {showOthers ? "Sem pagamentos pendentes" : "Nenhum pedido do totem em dinheiro"}
             </p>
             <p className="mt-2 text-sm text-gray-500">
-              Quando tiver totem, mesa, comanda, entrega ou retirada em aberto, vai
-              aparecer aqui.
+              Quando um cliente escolher pagar em dinheiro no totem, o pedido aparece aqui.
             </p>
           </div>
         ) : (
