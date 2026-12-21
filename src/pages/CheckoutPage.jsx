@@ -48,10 +48,9 @@ const TOTEM_CASH_PAYMENT = true;
 const currency = (v) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const formatCep = (v) => {
-  const d = v.replace(/\D/g, "").slice(0, 8);
-  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
-};
+// Entrega só dentro de Cornélio Procópio, com taxa fixa (o servidor cobra o mesmo)
+const DELIVERY_CITY = "Cornélio Procópio";
+const DELIVERY_FEE = 8;
 
 const isValidEntityId = (value) => String(value || "").trim().length > 0;
 
@@ -255,7 +254,6 @@ function CheckoutPage() {
   );
 
   // Address
-  const [cep, setCep] = useState("");
   const [numero, setNumero] = useState("");
   const [complemento, setComplemento] = useState("");
   const [referencia, setReferencia] = useState("");
@@ -284,14 +282,7 @@ function CheckoutPage() {
     onError: () => toast.error("Não foi possível salvar sua preferência."),
   });
   const [rua, setRua] = useState("");
-  const [bairro, setBairro] = useState("");
-  const [cidade, setCidade] = useState("");
   const [notes, setNotes] = useState("");
-
-  // Freight
-  const [freight, setFreight] = useState(null);
-  const [freightLoading, setFreightLoading] = useState(false);
-  const [freightError, setFreightError] = useState("");
   const [, setPollStatus] = useState("PENDENTE");
   const [deliveryType, setDeliveryType] = useState("entrega"); // "entrega" | "retirada"
 
@@ -341,79 +332,18 @@ function CheckoutPage() {
     return () => clearInterval(pollRef.current);
   }, [waitingOrderId, clearCart, navigate, isTotemMode, logout, currentTotemPath]);
 
-  // ViaCEP auto-fill
-  const fetchViaCep = useCallback(async (rawCep) => {
-    const clean = rawCep.replace(/\D/g, "");
-    if (clean.length !== 8) return;
-    try {
-      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
-      const data = await res.json();
-      if (data.erro) {
-        setFreightError("CEP não encontrado.");
-        return;
-      }
-      setRua(data.logradouro || "");
-      setBairro(data.bairro || "");
-      setCidade(data.localidade || "");
-      setFreightError("");
-    } catch {
-      // silent
-    }
-  }, []);
-
-  const handleCepChange = (e) => {
-    const formatted = formatCep(e.target.value);
-    setCep(formatted);
-    setFreight(null);
-    if (formatted.replace(/\D/g, "").length === 8) {
-      fetchViaCep(formatted);
-    }
-  };
-
-  const calculateFreight = async () => {
-    const cleanCep = cep.replace(/\D/g, "");
-    if (cleanCep.length !== 8) {
-      setFreightError("Informe um CEP válido com 8 dígitos.");
-      return;
-    }
-    if (!numero.trim()) {
-      setFreightError("Informe o número do endereço.");
-      return;
-    }
-    setFreightLoading(true);
-    setFreightError("");
-    setFreight(null);
-    try {
-      const res = await api.post("/delivery/calculate", {
-        cep,
-        numero: numero.trim(),
-        cidade: cidade.trim() || "Cornélio Procópio",
-        rua: rua.trim() || undefined,
-        complemento: complemento.trim() || undefined,
-      });
-      setFreight(res.data?.data);
-    } catch (err) {
-      const msg =
-        err?.response?.data?.error?.message ||
-        "Não foi possível calcular o frete. Verifique o endereço.";
-      setFreightError(msg);
-    } finally {
-      setFreightLoading(false);
-    }
-  };
-
   const fullAddress =
     deliveryType === "retirada"
       ? "Retirada no local"
-      : [rua, numero, complemento, bairro, cidade].filter(Boolean).join(", ");
+      : [rua.trim(), numero.trim(), complemento.trim(), DELIVERY_CITY]
+          .filter(Boolean)
+          .join(", ");
 
-  const effectiveFreight =
-    deliveryType === "retirada"
-      ? { valorFreteNumerico: 0, valorFrete: "R$\u00a00,00" }
-      : freight;
+  // Entrega só em Cornélio Procópio, com frete fixo (o servidor cobra o mesmo valor)
+  const deliveryFee = deliveryType === "retirada" ? 0 : DELIVERY_FEE;
+  const enderecoCompleto = Boolean(rua.trim() && numero.trim());
 
-  const totalWithFreight =
-    subtotal + (effectiveFreight?.valorFreteNumerico ?? 0);
+  const totalWithFreight = subtotal + deliveryFee;
 
   const createOrderMutation = useMutation({
     mutationFn: async (paymentMethod) => {
@@ -428,9 +358,7 @@ function CheckoutPage() {
           .filter(Boolean)
           .join(" | "),
         paymentMethod,
-        deliveryFee: effectiveFreight?.valorFreteNumerico ?? undefined,
-        deliveryLat: effectiveFreight?.lat ?? undefined,
-        deliveryLon: effectiveFreight?.lon ?? undefined,
+        deliveryFee,
         contactPhone:
           deliveryType === "entrega" && celularValido ? celularDigits : undefined,
         items: items.map(mapItemToApi).filter(Boolean),
@@ -446,8 +374,6 @@ function CheckoutPage() {
           ? `Pedido feito no Totem ${totemNumber}`
           : "Pedido feito no Totem";
         payload.deliveryFee = 0;
-        delete payload.deliveryLat;
-        delete payload.deliveryLon;
       }
 
       console.log("[CheckoutPage] create order payload", {
@@ -689,7 +615,7 @@ function CheckoutPage() {
     !isLoading &&
     (isTotemMode ||
       deliveryType === "retirada" ||
-      (freight !== null && celularValido));
+      (enderecoCompleto && celularValido));
 
   if (isTotemMode && offlineTotemOrder) {
     // Tocar em qualquer lugar da tela volta na hora para o início do totem
@@ -1276,19 +1202,28 @@ function CheckoutPage() {
                     {t("CHECKOUT_ADDRESS_TITLE", "Endereço de Entrega")}
                   </h2>
 
+                  <div className="mt-3 rounded-2xl border border-gold/60 bg-gold/15 px-4 py-3">
+                    <p className="text-sm font-bold text-primary">
+                      Entregamos somente em {DELIVERY_CITY} - PR
+                    </p>
+                    <p className="mt-0.5 text-xs text-gray-700">
+                      Taxa de entrega fixa de {currency(DELIVERY_FEE)}. Fora da
+                      cidade, escolha "Retirada no local".
+                    </p>
+                  </div>
+
                   <div className="mt-4 grid grid-cols-2 gap-3">
-                    {/* CEP */}
-                    <div className="col-span-2 sm:col-span-1">
+                    {/* Rua */}
+                    <div className="col-span-2">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
-                        {t("CHECKOUT_CEP", "CEP")} *
+                        {t("CHECKOUT_STREET", "Rua")} *
                       </label>
                       <input
                         type="text"
-                        inputMode="numeric"
-                        placeholder="00000-000"
-                        value={cep}
-                        onChange={handleCepChange}
-                        maxLength={9}
+                        placeholder="Ex: Rua Paraná"
+                        value={rua}
+                        onChange={(e) => setRua(e.target.value)}
+                        maxLength={150}
                         className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
                       />
                     </div>
@@ -1302,53 +1237,38 @@ function CheckoutPage() {
                         type="text"
                         placeholder="Ex: 123"
                         value={numero}
-                        onChange={(e) => {
-                          setNumero(e.target.value);
-                          setFreight(null);
-                        }}
+                        onChange={(e) => setNumero(e.target.value)}
+                        maxLength={20}
                         className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Rua */}
-                    <div className="col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-gray-600">
-                        {t("CHECKOUT_STREET", "Rua")}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Preenchido automaticamente pelo CEP"
-                        value={rua}
-                        onChange={(e) => setRua(e.target.value)}
-                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
                       />
                     </div>
 
                     {/* Complemento */}
                     <div className="col-span-2 sm:col-span-1">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
-                        {t("CHECKOUT_COMPLEMENT", "Complemento")}
+                        {t("CHECKOUT_COMPLEMENT", "Complemento")} (se tiver)
                       </label>
                       <input
                         type="text"
                         placeholder="Apto, bloco, casa..."
                         value={complemento}
                         onChange={(e) => setComplemento(e.target.value)}
+                        maxLength={60}
                         className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
                       />
                     </div>
 
-                    {/* Bairro */}
-                    <div className="col-span-2 sm:col-span-1">
+                    {/* Cidade: fixa */}
+                    <div className="col-span-2">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
-                        {t("CHECKOUT_NEIGHBORHOOD", "Bairro")}
+                        Cidade
                       </label>
                       <input
                         type="text"
-                        placeholder="Preenchido pelo CEP"
-                        value={bairro}
-                        onChange={(e) => setBairro(e.target.value)}
-                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
+                        value={`${DELIVERY_CITY} - PR`}
+                        readOnly
+                        aria-readonly="true"
+                        className="w-full cursor-not-allowed rounded-2xl border border-gray-200 bg-gray-100 px-3 py-2.5 text-sm text-gray-600"
                       />
                     </div>
 
@@ -1403,40 +1323,10 @@ function CheckoutPage() {
                     </div>
                   </div>
 
-                  {/* Calculate freight */}
-                  <button
-                    type="button"
-                    disabled={freightLoading}
-                    onClick={calculateFreight}
-                    className="mt-4 w-full rounded-full bg-secondary py-3 text-sm font-bold text-white transition hover:bg-ember disabled:opacity-50"
-                  >
-                    {freightLoading
-                      ? t("BTN_CALC_FREIGHT_LOADING", "Calculando frete...")
-                      : t("BTN_CALC_FREIGHT", "Calcular Frete 🛵")}
-                  </button>
-
-                  {freightError && (
-                    <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                      {freightError}
+                  {!enderecoCompleto && (
+                    <p className="mt-3 text-xs text-gray-500">
+                      Preencha a rua e o número para finalizar.
                     </p>
-                  )}
-
-                  {freight && (
-                    <div className="mt-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
-                      <p className="text-sm font-bold text-green-800">
-                        Frete: {freight.valorFrete}
-                      </p>
-                      <p className="mt-0.5 text-xs text-green-700">
-                        Distancia: {freight.distanciaKm} km - Tempo estimado: ~
-                        {freight.tempoEstimado} min
-                      </p>
-                      <p
-                        className="mt-0.5 text-xs text-green-600 line-clamp-1"
-                        title={freight.displayName}
-                      >
-                        📍 {freight.displayName}
-                      </p>
-                    </div>
                   )}
                 </>
               )}
@@ -1474,16 +1364,8 @@ function CheckoutPage() {
                 </div>
                 <div className="flex justify-between text-smoke">
                   <span>Frete</span>
-                  <span
-                    className={
-                      effectiveFreight ? "font-semibold text-green-700" : ""
-                    }
-                  >
-                    {deliveryType === "retirada"
-                      ? "R$ 0,00"
-                      : freight
-                        ? freight.valorFrete
-                        : "— calcule o frete"}
+                  <span className="font-semibold text-green-700">
+                    {currency(deliveryFee)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-1 text-base font-bold text-primary">
