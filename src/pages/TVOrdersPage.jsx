@@ -16,8 +16,36 @@ import { speakText } from "../lib/totemVoice.js";
 
 // Retirada (totem/balcão) pronta pula o PRONTO e fica em SAIU_PARA_ENTREGA
 // esperando o cliente: na TV ela também aparece como pronta.
+function isTotemOrder(order) {
+  return (
+    order?.paymentMethod === "MAQUININHA_TOTEM" ||
+    String(order?.notes || "").includes("Pedido feito no Totem")
+  );
+}
+
+// Pedido da loja (totem, balcão, mesa, comanda) entra na cozinha como
+// "Recebido", mas a cozinha já mostra em "Preparando". A TV segue a mesma
+// regra: aparece em "Preparando" assim que chega na cozinha. Pagamento
+// pendente (ainda no caixa) não entra, igual à cozinha.
+function isReceivedInKitchen(order) {
+  if (order.status !== "RECEBIDO") return false;
+  const isLocal =
+    Boolean(order.mesaId || order.comandaId) ||
+    isTotemOrder(order) ||
+    isCounterOrder(order);
+  if (!isLocal) return false;
+  const awaitingPayment =
+    order.paymentStatus === "PENDENTE" &&
+    !order.mesaId &&
+    !order.comandaId &&
+    order.paymentMethod !== "PAGAR_DEPOIS" &&
+    !order.externalPayload?.aceite;
+  return !awaitingPayment;
+}
+
 function getTvStatus(order) {
   if (order.status === "PREPARANDO") return "PREPARANDO";
+  if (isReceivedInKitchen(order)) return "PREPARANDO";
   if (order.status === "PRONTO") {
     const isDelivery =
       !order.isPickup &&
