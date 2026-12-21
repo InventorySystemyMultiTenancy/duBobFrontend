@@ -294,7 +294,12 @@ function TotemPage() {
     },
     onSuccess: (data) => enterCardapio(data, "Cadastro criado!"),
     onError: (error) =>
-      toast.error(error.response?.data?.message || "Erro ao criar cadastro."),
+      toast.error(
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Erro ao criar cadastro.",
+        { duration: 6000 },
+      ),
   });
 
   const handleCpfSubmit = (event) => {

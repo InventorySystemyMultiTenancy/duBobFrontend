@@ -51,8 +51,16 @@ function LoginPage() {
     },
     onSuccess: handlePostAuth,
     onError: (err) => {
-      const msg = err.response?.data?.message || "Erro ao criar conta";
-      toast.error(msg);
+      const data = err.response?.data;
+      let msg = data?.error?.message || data?.message;
+      if (!err.response) {
+        msg = "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
+      } else if (err.response.status === 429) {
+        msg = "Muitas tentativas seguidas. Espere 15 minutos e tente de novo.";
+      } else if (!msg || err.response.status >= 500) {
+        msg = "Não foi possível criar a conta agora (erro no servidor). Tente de novo em instantes.";
+      }
+      toast.error(msg, { duration: 6000 });
     },
   });
 
