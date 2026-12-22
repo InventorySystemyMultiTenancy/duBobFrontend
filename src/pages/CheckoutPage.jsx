@@ -1475,25 +1475,10 @@ function CheckoutPage() {
                   </ul>
                 </div>
               ) : (
-                <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-primary/10">
-                  <ul className="grid grid-cols-3 gap-2 p-2">
-                    {[
-                      { icon: "💠", label: "Pix" },
-                      { icon: "💳", label: "Débito" },
-                      { icon: "💳", label: "Crédito" },
-                    ].map(({ icon, label }) => (
-                      <li
-                        key={label}
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-secondary/10 px-1 py-2.5 text-sm font-black text-primary"
-                      >
-                        <span aria-hidden="true" className="text-lg leading-none">
-                          {icon}
-                        </span>
-                        {label}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="bg-red-600 px-3 py-2 text-center text-base font-black text-white">
+                // Só informativo: texto corrido, sem cara de botão para escolher
+                <div className="mt-2">
+                  <p className="text-lg font-bold text-primary">Pix, débito ou crédito</p>
+                  <p className="mt-1 text-base font-black text-red-600">
                     🚫 Não aceitamos dinheiro
                   </p>
                 </div>
