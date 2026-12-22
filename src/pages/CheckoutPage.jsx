@@ -10,6 +10,7 @@ import {
   paidComplementOptions,
   togglePaidAddon,
 } from "../lib/paidComplements.js";
+import ScrollHintArea from "../components/ScrollHintArea.jsx";
 import TotemOrderItem from "../components/TotemOrderItem.jsx";
 import CardMachineIllustration from "../components/CardMachineIllustration.jsx";
 import toast from "react-hot-toast";
@@ -1001,7 +1002,7 @@ function CheckoutPage() {
         ) : (
           <>
             {/* Itens: ocupam o espaço que sobrar */}
-            <section className="mt-[2vh] min-h-0 flex-1 overflow-y-auto rounded-3xl bg-white p-[1.2vh] shadow-card ring-1 ring-primary/5">
+            <ScrollHintArea className="mt-[2vh] min-h-0 flex-1 rounded-3xl bg-white shadow-card ring-1 ring-primary/5">
               <ul className="space-y-[1.5vh]">
                 {items.map((item) => (
                   <TotemOrderItem
@@ -1017,7 +1018,7 @@ function CheckoutPage() {
                   />
                 ))}
               </ul>
-            </section>
+            </ScrollHintArea>
 
             {/* Total + pagar */}
             <section className="mt-[1.5vh] shrink-0 space-y-[1.3vh]">

@@ -1,6 +1,6 @@
 // Painel Delivery: os pedidos do site (entrega e retirada) e do iFood passam
-// por aqui antes da cozinha delivery. Quem atende aceita (e imprime o pedido
-// para a entrega) ou recusa com o motivo.
+// só por aqui: quem atende aceita (e imprime o pedido para a entrega) ou recusa
+// com o motivo, prepara, marca pronto e despacha.
 import { parseItemNotes } from "./itemNotes.js";
 import { getCustomerName, isCounterOrder, isIfoodOrder } from "./orderCustomer.js";
 import { orderNumber, ifoodDisplayNumber } from "./orderNumber.js";

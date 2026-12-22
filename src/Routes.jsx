@@ -106,6 +106,14 @@ function CardapioEntry() {
   return <CardapioPage />;
 }
 
+// A Cozinha Delivery saiu de uso: tudo é feito no Painel Delivery. Só o login
+// antigo de cozinha delivery ainda abre a tela, até trocar de perfil.
+function OldDeliveryKitchen() {
+  const { user } = useAuth();
+  if (user?.role !== "COZINHA_DELIVERY") return <Navigate to="/painel-delivery" replace />;
+  return <KitchenPage />;
+}
+
 // Painéis da equipe (admin, caixa, cozinha...) só baixam quando abertos, então
 // totem e cardápio carregam um arquivo bem menor.
 function PageLoading() {
@@ -171,7 +179,7 @@ function AppRoutes() {
             />
           }
         >
-          <Route path="/cozinha-delivery" element={<KitchenPage />} />
+          <Route path="/cozinha-delivery" element={<OldDeliveryKitchen />} />
         </Route>
 
         <Route

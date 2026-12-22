@@ -271,8 +271,8 @@ export default function AdminIfoodPage() {
                     também mantém a loja aberta no iFood.
                   </li>
                   <li>
-                    O pedido aparece na <strong>Cozinha Delivery</strong>. Ao mover para
-                    Preparando, Pronto ou Saiu, o iFood é avisado.
+                    O pedido aparece no <strong>Painel Delivery</strong>. Ao aceitar, marcar pronto
+                    ou despachar, o iFood é avisado.
                   </li>
                   <li>
                     Para o item cair no produto certo, use o <strong>código PDV</strong> do item no

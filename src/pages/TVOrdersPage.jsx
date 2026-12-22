@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
-import { getCustomerName, isCounterOrder } from "../lib/orderCustomer.js";
+import { getCustomerName, isCounterOrder, isIfoodOrder } from "../lib/orderCustomer.js";
 import { orderNumber } from "../lib/orderNumber.js";
 import {
   ConnectionLostBanner,
@@ -43,18 +43,20 @@ function isReceivedInKitchen(order) {
   return !awaitingPayment;
 }
 
+// Na TV só entram totem e retirada (site, balcão ou iFood). Entrega, mesa e
+// comanda não aparecem. No iFood, isPickup também vale para "o entregador do
+// iFood busca aqui", então só conta quando o cliente é quem retira.
+function isTvOrder(order) {
+  if (order.mesaId || order.comandaId) return false;
+  if (isIfoodOrder(order)) return String(order.notes ?? "").includes("Retirada no balcão");
+  return isTotemOrder(order) || isCounterOrder(order) || Boolean(order.isPickup);
+}
+
 function getTvStatus(order) {
+  if (!isTvOrder(order)) return null;
   if (order.status === "PREPARANDO") return "PREPARANDO";
   if (isReceivedInKitchen(order)) return "PREPARANDO";
-  if (order.status === "PRONTO") {
-    const isDelivery =
-      !order.isPickup &&
-      !order.mesaId &&
-      !order.comandaId &&
-      !isCounterOrder(order) &&
-      !String(order.notes ?? "").includes("Totem");
-    return isDelivery ? null : "PRONTO";
-  }
+  if (order.status === "PRONTO") return "PRONTO";
   if (order.status === "SAIU_PARA_ENTREGA" && order.isPickup) return "PRONTO";
   return null;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -8,6 +8,8 @@ import { useLiveState } from "../lib/useLiveState.js";
 import { useRealtimeStatus } from "../lib/realtimeStatus.js";
 import { useKioskScreen } from "../lib/useKioskScreen.js";
 import { playKitchenAlertTone } from "../lib/playKitchenAlertTone.js";
+import { getOrderEta } from "../lib/orderEta.js";
+import { isExternalMotoboy } from "../lib/externalMotoboy.js";
 import { orderNumber } from "../lib/orderNumber.js";
 import { getOrderStatusLabel } from "../lib/orderStatus.js";
 import { getRoleHome } from "../lib/roleHome.js";
@@ -40,8 +42,8 @@ import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
 // Painel Delivery: chegam os pedidos do site e do iFood. Quem atende vê tudo
 // do pedido, aceita (acertando se o cliente já pagou) e imprime o papel da
 // entrega, ou recusa com o motivo (o cliente do site recebe no WhatsApp; no
-// iFood vale o cancelamento do iFood). Aceito, o pedido vai para a cozinha
-// delivery.
+// iFood vale o cancelamento do iFood). O resto também é aqui: preparar, marcar
+// pronto, despachar e confirmar a entrega (não existe mais a cozinha delivery).
 
 const PAY_METHODS = [
   { value: "PIX", label: "Pix" },
@@ -339,6 +341,94 @@ function DispatchBox({ order, motoboys, onDispatch, busy }) {
   );
 }
 
+// Aceito e ainda sendo preparado
+function isPreparing(order) {
+  return order.status === "RECEBIDO" || order.status === "PREPARANDO";
+}
+
+// Itens bem grandes para quem prepara, já abertos
+function PrepItems({ order }) {
+  const extras = getExtraNotes(order);
+  return (
+    <div className="mt-3 space-y-2">
+      <ul className="space-y-2">
+        {(order.items ?? []).map((item) => (
+          <li key={item.id} className="rounded-2xl bg-accent/60 p-3">
+            <p className="break-words text-xl font-black text-primary sm:text-2xl">
+              <span className="mr-2 inline-block rounded-full bg-secondary px-3 text-white">
+                {Number(item.quantity ?? 1)}×
+              </span>
+              {getItemName(item)}
+            </p>
+            {getItemDetails(item).map((line) => (
+              <p
+                key={line}
+                className={`mt-1 break-words text-lg font-bold ${
+                  line.startsWith("Obs:")
+                    ? "rounded-xl border-2 border-amber-300 bg-amber-100 px-3 py-1 text-amber-900"
+                    : line.startsWith("Sem:")
+                      ? "text-red-600"
+                      : line.startsWith("Adicionais:")
+                        ? "text-secondary"
+                        : "text-primary"
+                }`}
+              >
+                {line}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {extras.length > 0 && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-base font-bold text-amber-900 ring-1 ring-amber-200">
+          {extras.join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Entrega que já saiu: com motoboy nosso termina com o código do cliente
+function FinishDeliveryBox({ order, onConfirmCode, onDispatch, busy }) {
+  const [code, setCode] = useState("");
+  if (isIfoodOrder(order) || isExternalMotoboy(order.assignedMotoboyId) || !order.assignedMotoboyId) {
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onDispatch({ order, action: "ENTREGUE" })}
+        className="ui-btn ui-btn-success w-full"
+      >
+        {busy ? "Salvando..." : "✓ Marcar entregue"}
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onConfirmCode({ order, code });
+        setCode("");
+      }}
+    >
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={4}
+        value={code}
+        onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
+        placeholder="0000"
+        aria-label="Código do cliente"
+        className="ui-input w-24 text-center text-lg font-bold tracking-widest"
+      />
+      <button type="submit" disabled={busy || code.length !== 4} className="ui-btn ui-btn-success flex-1">
+        {busy ? "Confirmando..." : "✓ Confirmar entrega (código do cliente)"}
+      </button>
+    </form>
+  );
+}
+
 function ActiveOrderCard({
   order,
   onSetPayment,
@@ -348,16 +438,24 @@ function ActiveOrderCard({
   motoboys,
   onDispatch,
   dispatching,
+  onReady,
+  markingReady,
+  onConfirmCode,
+  confirmingCode,
+  now,
 }) {
   const [open, setOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const ifood = isIfoodOrder(order);
   const ready = isReadyToLeave(order);
+  const preparing = isPreparing(order);
+  const onTheWay = order.status === "SAIU_PARA_ENTREGA" && !order.isPickup;
+  const eta = preparing ? getOrderEta(order, new Date(now)) : null;
   const statusLabel =
     order.status === "ENTREGUE"
       ? "Entregue · aguardando pagamento"
-      : order.status === "RECEBIDO"
-      ? "Aceito · aguardando a cozinha"
+      : preparing
+      ? "Em preparo"
       : ready
         ? order.isPickup
           ? "Pronto · esperando retirar"
@@ -365,7 +463,11 @@ function ActiveOrderCard({
         : getOrderStatusLabel(order);
 
   return (
-    <article className={`ui-card p-3 ${ready ? "border-2 border-green-500" : ""}`}>
+    <article
+      className={`ui-card p-3 ${
+        ready ? "border-2 border-green-500" : eta?.isOverdue ? "border-2 border-red-500" : ""
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-3 text-left">
           <span className="font-display text-2xl font-black text-primary">{orderNumber(order)}</span>
@@ -377,10 +479,32 @@ function ActiveOrderCard({
           </span>
         </button>
         <div className="flex flex-wrap items-center gap-2">
+          {eta && (
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                eta.isOverdue ? "bg-red-600 text-white" : "bg-gray-100 text-gray-700"
+              }`}
+            >
+              ⏱ {eta.elapsedMinutes} min
+            </span>
+          )}
           <PaymentBadge order={order} />
           <span className="text-sm font-extrabold text-gray-900">{money(order.total)}</span>
         </div>
       </div>
+
+      {preparing && !open && <PrepItems order={order} />}
+
+      {preparing && (
+        <button
+          type="button"
+          disabled={markingReady}
+          onClick={() => onReady(order)}
+          className="ui-btn ui-btn-lg ui-btn-success mt-3 w-full text-lg"
+        >
+          {markingReady ? "Salvando..." : order.isPickup ? "✓ Pronto para retirada" : "✓ Marcar pronto"}
+        </button>
+      )}
 
       <div className="mt-2 flex flex-wrap gap-2">
         {!isPaid(order) && !paying && (
@@ -399,6 +523,17 @@ function ActiveOrderCard({
       {ready && (
         <div className="mt-3">
           <DispatchBox order={order} motoboys={motoboys} onDispatch={onDispatch} busy={dispatching} />
+        </div>
+      )}
+
+      {onTheWay && (
+        <div className="mt-3">
+          <FinishDeliveryBox
+            order={order}
+            onConfirmCode={onConfirmCode}
+            onDispatch={onDispatch}
+            busy={dispatching || confirmingCode}
+          />
         </div>
       )}
 
@@ -474,8 +609,17 @@ export default function DeliveryPanelPage() {
   );
   // Prontos para sair primeiro (o mais antigo em cima), depois o resto
   const readyOrders = useMemo(() => acceptedOrders.filter(isReadyToLeave), [acceptedOrders]);
+  // Fila do preparo: quem chegou primeiro fica em cima
+  const preparingOrders = useMemo(
+    () =>
+      acceptedOrders
+        .filter(isPreparing)
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+    [acceptedOrders],
+  );
+  // Saiu para entrega ou entregue faltando pagar
   const activeOrders = useMemo(
-    () => acceptedOrders.filter((order) => !isReadyToLeave(order)).reverse(),
+    () => acceptedOrders.filter((order) => !isReadyToLeave(order) && !isPreparing(order)).reverse(),
     [acceptedOrders],
   );
 
@@ -504,13 +648,26 @@ export default function DeliveryPanelPage() {
     return () => window.clearInterval(id);
   }, [waitingKey]);
 
+  // Pedido em preparo que passou do tempo: avisa uma vez
+  const overdueKey = preparingOrders
+    .filter((order) => getOrderEta(order, new Date(now))?.isOverdue)
+    .map((order) => order.id)
+    .join(",");
+  const seenOverdueRef = useRef(new Set());
+  useEffect(() => {
+    const ids = overdueKey.split(",").filter(Boolean);
+    const isNew = ids.some((id) => !seenOverdueRef.current.has(id));
+    seenOverdueRef.current = new Set(ids);
+    if (isNew) playKitchenAlertTone("overdue");
+  }, [overdueKey]);
+
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
 
   const accept = useMutation({
     mutationFn: async ({ order, pagamento, formaPagamento }) =>
       (await api.post(`/orders/${order.id}/aceitar`, { pagamento, formaPagamento })).data?.data,
     onSuccess: (data, { order, pagamento, formaPagamento }) => {
-      toast.success(`Pedido ${orderNumber(order)} aceito e enviado para a cozinha.`);
+      toast.success(`Pedido ${orderNumber(order)} aceito e em preparo.`);
       const paid =
         pagamento === "PAGO"
           ? { paymentStatus: "APROVADO", paymentMethod: formaPagamento }
@@ -545,12 +702,42 @@ export default function DeliveryPanelPage() {
       toast.error(errorMessage(error, "Não foi possível cancelar o pedido."), { duration: 10000 }),
   });
 
+  // Terminou o preparo. Retirada pronta já fica esperando o cliente no balcão.
+  const ready = useMutation({
+    mutationFn: async (order) => {
+      const setStatus = (status) => api.patch(`/orders/${order.id}/status`, { status });
+      if (order.status === "RECEBIDO") await setStatus("PREPARANDO");
+      await setStatus(order.isPickup ? "SAIU_PARA_ENTREGA" : "PRONTO");
+    },
+    onSuccess: (_data, order) => {
+      toast.success(`Pedido ${orderNumber(order)} pronto.`);
+      refresh();
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, "Não foi possível marcar como pronto."), { duration: 8000 });
+      refresh();
+    },
+  });
+
+  const confirmCode = useMutation({
+    mutationFn: async ({ order, code }) => api.post(`/orders/${order.id}/confirm-delivery`, { code }),
+    onSuccess: (_data, { order }) => {
+      toast.success(`Pedido ${orderNumber(order)} entregue.`);
+      refresh();
+    },
+    onError: (error) => toast.error(errorMessage(error, "Código inválido."), { duration: 8000 }),
+  });
+
   // Motoboy pegou (entrega) ou cliente/entregador do iFood retirou
   const dispatch = useMutation({
     mutationFn: async ({ order, action, motoboyId }) => {
       const setStatus = (status) => api.patch(`/orders/${order.id}/status`, { status });
       if (action === "RETIROU") {
         if (order.status === "PRONTO") await setStatus("SAIU_PARA_ENTREGA");
+        await setStatus("ENTREGUE");
+        return;
+      }
+      if (action === "ENTREGUE") {
         await setStatus("ENTREGUE");
         return;
       }
@@ -562,7 +749,7 @@ export default function DeliveryPanelPage() {
     onSuccess: (_data, { order, action, motoboyId }) => {
       const motoboy = motoboys.find((item) => item.id === motoboyId);
       toast.success(
-        action === "RETIROU"
+        action === "RETIROU" || action === "ENTREGUE"
           ? `Pedido ${orderNumber(order)} entregue.`
           : motoboy
             ? `Pedido ${orderNumber(order)} saiu com ${motoboy.name}.`
@@ -623,6 +810,7 @@ export default function DeliveryPanelPage() {
                   : newOrders.length === 1
                     ? "1 pedido esperando aceite"
                     : `${newOrders.length} pedidos esperando aceite`}
+                {preparingOrders.length > 0 && ` · ${preparingOrders.length} em preparo`}
               </p>
             </div>
           </div>
@@ -648,8 +836,8 @@ export default function DeliveryPanelPage() {
           {isLoading ? (
             <p className="text-gray-500">Carregando pedidos...</p>
           ) : newOrders.length === 0 ? (
-            <div className="rounded-[2rem] border-2 border-dashed border-primary/20 bg-white/70 px-6 py-12 text-center">
-              <p className="font-display text-3xl font-bold text-primary">Sem pedidos novos</p>
+            <div className="rounded-[2rem] border-2 border-dashed border-primary/20 bg-white/70 px-6 py-6 text-center">
+              <p className="font-display text-2xl font-bold text-primary">Sem pedidos novos</p>
               <p className="mt-2 font-bold text-gray-500">
                 Os pedidos do site e do iFood aparecem aqui com som.
               </p>
@@ -665,6 +853,31 @@ export default function DeliveryPanelPage() {
                   accepting={accept.isPending && accept.variables?.order?.id === order.id}
                   onRefuse={({ orderId, motivo }) => cancel.mutate({ orderId, motivo, avisarCliente: true })}
                   refusing={cancel.isPending && cancel.variables?.orderId === order.id}
+                />
+              ))}
+            </div>
+          )}
+
+          <h2 className="mb-3 mt-8 font-display text-2xl font-bold text-primary">
+            Em preparo {preparingOrders.length > 0 && `(${preparingOrders.length})`}
+          </h2>
+          {preparingOrders.length === 0 ? (
+            <p className="rounded-2xl bg-white p-4 text-sm font-semibold text-gray-500">
+              Nenhum pedido para preparar.
+            </p>
+          ) : (
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {preparingOrders.map((order) => (
+                <ActiveOrderCard
+                  key={order.id}
+                  order={order}
+                  now={now}
+                  onReady={ready.mutate}
+                  markingReady={ready.isPending && ready.variables?.id === order.id}
+                  onSetPayment={setPayment.mutate}
+                  settingPayment={setPayment.isPending && setPayment.variables?.orderId === order.id}
+                  onCancel={({ orderId, motivo }) => cancel.mutate({ orderId, motivo, avisarCliente: true })}
+                  cancelling={cancel.isPending && cancel.variables?.orderId === order.id}
                 />
               ))}
             </div>
@@ -730,11 +943,11 @@ export default function DeliveryPanelPage() {
             </div>
           )}
           <h2 className="mb-3 font-display text-2xl font-bold text-primary">
-            Em andamento {activeOrders.length > 0 && `(${activeOrders.length})`}
+            Saíram ou faltam pagar {activeOrders.length > 0 && `(${activeOrders.length})`}
           </h2>
           {activeOrders.length === 0 ? (
             <p className="rounded-2xl bg-white p-4 text-sm font-semibold text-gray-500">
-              Nenhum pedido aceito em andamento.
+              Nenhum pedido na rua.
             </p>
           ) : (
             <div className="space-y-3">
@@ -746,6 +959,10 @@ export default function DeliveryPanelPage() {
                   settingPayment={setPayment.isPending && setPayment.variables?.orderId === order.id}
                   onCancel={({ orderId, motivo }) => cancel.mutate({ orderId, motivo, avisarCliente: true })}
                   cancelling={cancel.isPending && cancel.variables?.orderId === order.id}
+                  onDispatch={dispatch.mutate}
+                  dispatching={dispatch.isPending && dispatch.variables?.order?.id === order.id}
+                  onConfirmCode={confirmCode.mutate}
+                  confirmingCode={confirmCode.isPending && confirmCode.variables?.order?.id === order.id}
                 />
               ))}
             </div>
