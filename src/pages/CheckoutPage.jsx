@@ -1397,17 +1397,26 @@ function CheckoutPage() {
                   </ul>
                 </div>
               ) : (
-                <div className="mt-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
-                  <p className="text-base font-black text-amber-900">
-                    💳 Pagamento na {deliveryType === "retirada" ? "retirada" : "entrega"}: PIX OU CARTÃO
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-amber-800">
-                    Pix, débito ou crédito na maquininha{deliveryType === "retirada" ? " da loja" : " do entregador"}.{" "}
-                    <strong>Não aceitamos dinheiro.</strong>
-                  </p>
-                  <p className="mt-2 text-xs font-bold text-amber-800">
-                    ⚠️ O preparo só inicia após confirmação do pagamento pela
-                    equipe.
+                <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-primary/10">
+                  <ul className="grid grid-cols-3 gap-2 p-3">
+                    {[
+                      { icon: "💠", label: "Pix" },
+                      { icon: "💳", label: "Débito" },
+                      { icon: "💳", label: "Crédito" },
+                    ].map(({ icon, label }) => (
+                      <li
+                        key={label}
+                        className="flex flex-col items-center gap-1 rounded-xl bg-secondary/10 px-1 py-3 text-base font-black text-primary"
+                      >
+                        <span aria-hidden="true" className="text-2xl leading-none">
+                          {icon}
+                        </span>
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="bg-red-600 px-3 py-2.5 text-center text-base font-black text-white">
+                    🚫 Não aceitamos dinheiro
                   </p>
                 </div>
               )}
