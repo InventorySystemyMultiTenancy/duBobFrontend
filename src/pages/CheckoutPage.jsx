@@ -16,7 +16,7 @@ import CardMachineIllustration from "../components/CardMachineIllustration.jsx";
 import toast from "react-hot-toast";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { api } from "../lib/api.js";
@@ -261,8 +261,10 @@ function CheckoutPage() {
             : "Seu carrinho está vazio.",
   );
 
-  // Sem login: pede nome e celular; a sessão só é criada ao confirmar
+  // Sem login: pede só nome e endereço; a sessão só é criada ao confirmar
   const isVisitor = !isAuthenticated && !isTotemMode;
+  // Visitante (também quando volta para pedir de novo) não informa celular
+  const noPhone = isVisitor || Boolean(user?.convidado);
   const [nome, setNome] = useState("");
   const visitorSessionRef = useRef(null);
   // Trava o segundo toque enquanto a sessão e o pedido são criados
@@ -314,7 +316,7 @@ function CheckoutPage() {
   };
   // Falha aqui não atrapalha o pedido
   const savePromoChoice = () => {
-    if (!(isClient || isVisitor) || isTotemMode || !promoChecked || promoOptIn) return;
+    if (!isClient || noPhone || isTotemMode || !promoChecked || promoOptIn) return;
     api
       .put("/me/whatsapp-promo", { aceita: true })
       .catch((error) => console.error("[CheckoutPage] promo opt-in", error));
@@ -398,9 +400,7 @@ function CheckoutPage() {
         paymentMethod,
         deliveryFee,
         contactPhone:
-          celularValido && (deliveryType === "entrega" || isVisitor || user?.convidado)
-            ? celularDigits
-            : undefined,
+          !noPhone && deliveryType === "entrega" && celularValido ? celularDigits : undefined,
         items: items.map(mapItemToApi).filter(Boolean),
       };
 
@@ -644,7 +644,7 @@ function CheckoutPage() {
         // Fica logado neste aparelho para acompanhar o pedido
         const { accessToken, user: guest } = visitorSessionRef.current;
         localStorage.removeItem("dubob_cart_guest");
-        login({ accessToken, user: { ...guest, phone: celularDigits, convidado: true } });
+        login({ accessToken, user: { ...guest, convidado: true } });
       }
       savePromoChoice();
       toast.success("Pedido confirmado! Aguarde a cobrança presencial.");
@@ -676,7 +676,7 @@ function CheckoutPage() {
     sumupOnlineMutation.isPending ||
     terminalMutation.isPending;
 
-  const visitorReady = nome.trim().length >= 2 && celularValido;
+  const visitorReady = nome.trim().length >= 2;
   const canConfirm =
     (isAuthenticated || (isVisitor && visitorReady)) &&
     items.length > 0 &&
@@ -684,7 +684,7 @@ function CheckoutPage() {
     !isLoading &&
     (isTotemMode ||
       deliveryType === "retirada" ||
-      (enderecoCompleto && celularValido));
+      (enderecoCompleto && (noPhone || celularValido)));
 
   if (isTotemMode && offlineTotemOrder) {
     // Tocar em qualquer lugar da tela volta na hora para o início do totem
@@ -1171,51 +1171,18 @@ function CheckoutPage() {
           <section className="space-y-4">
             <div className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-5">
               {isVisitor && (
-                <div className="mb-5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h2 className="font-display text-xl text-primary">Seus dados</h2>
-                    <Link
-                      to="/login?redirect=/checkout"
-                      className="text-xs font-bold text-secondary underline"
-                    >
-                      Já tenho conta
-                    </Link>
-                  </div>
-                  <p className="mt-0.5 text-xs text-gray-500">Não precisa fazer cadastro.</p>
-                  <label className="mt-3 block">
-                    <span className="mb-1 block text-xs font-semibold text-gray-600">Nome *</span>
-                    <input
-                      type="text"
-                      autoComplete="name"
-                      placeholder="Seu nome"
-                      value={nome}
-                      onChange={(e) => setNome(e.target.value)}
-                      maxLength={80}
-                      className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
-                    />
-                  </label>
-                  <label className="mt-3 block">
-                    <span className="mb-1 block text-xs font-semibold text-gray-600">
-                      Celular (WhatsApp) *
-                    </span>
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder="(43) 98765-4321"
-                      value={celular}
-                      onChange={(e) => setCelular(e.target.value)}
-                      className={`w-full rounded-2xl border px-3 py-2.5 text-sm focus:border-secondary focus:outline-none ${
-                        celular && !celularValido ? "border-red-300" : "border-gray-200"
-                      }`}
-                    />
-                    <span className="mt-1 block text-xs text-gray-500">
-                      {celular && !celularValido
-                        ? "Digite o DDD e o número."
-                        : "Para a loja falar com você sobre o pedido."}
-                    </span>
-                  </label>
-                </div>
+                <label className="mb-5 block">
+                  <span className="mb-1 block font-display text-xl text-primary">Seu nome *</span>
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Digite seu nome"
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    maxLength={80}
+                    className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
+                  />
+                </label>
               )}
 
               {/* Tipo de entrega */}
@@ -1332,8 +1299,8 @@ function CheckoutPage() {
                       />
                     </div>
 
-                    {/* Celular para os avisos da entrega (visitante já informou acima) */}
-                    {!isVisitor && <div className="col-span-2">
+                    {/* Celular para os avisos da entrega (visitante não informa) */}
+                    {!noPhone && <div className="col-span-2">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
                         Celular (WhatsApp) *
                       </label>
@@ -1390,7 +1357,7 @@ function CheckoutPage() {
                   )}
                 </>
               )}
-              {(isClient || isVisitor) && (
+              {isClient && !noPhone && (
                 <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-accent/60 px-4 py-3 text-sm text-gray-700">
                   <input
                     type="checkbox"
@@ -1569,7 +1536,7 @@ function CheckoutPage() {
             </button>
             {isVisitor && !visitorReady && (
               <p className="text-center text-xs text-gray-500">
-                Preencha seu nome e celular para confirmar.
+                Preencha seu nome para confirmar.
               </p>
             )}
           </section>
