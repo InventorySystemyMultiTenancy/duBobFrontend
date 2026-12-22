@@ -1256,7 +1256,7 @@ function CheckoutPage() {
                     </div>
 
                     {/* Número */}
-                    <div className="col-span-2 sm:col-span-1">
+                    <div className="col-span-2">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
                         {t("CHECKOUT_NUMBER", "Número")} *
                       </label>
@@ -1271,17 +1271,31 @@ function CheckoutPage() {
                     </div>
 
                     {/* Complemento */}
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="mb-1 block text-xs font-semibold text-gray-600">
-                        {t("CHECKOUT_COMPLEMENT", "Complemento")} (se tiver)
+                    <div className="col-span-1">
+                      <label className="mb-1 block truncate text-xs font-semibold text-gray-600">
+                        {t("CHECKOUT_COMPLEMENT", "Complemento")}
                       </label>
                       <input
                         type="text"
-                        placeholder="Apto, bloco, casa..."
+                        placeholder="Apto, bloco..."
                         value={complemento}
                         onChange={(e) => setComplemento(e.target.value)}
                         maxLength={60}
-                        className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
+                        className="w-full rounded-2xl border border-gray-200 px-3 py-2 text-sm focus:border-secondary focus:outline-none"
+                      />
+                    </div>
+
+                    {/* Referência */}
+                    <div className="col-span-1">
+                      <label className="mb-1 block truncate text-xs font-semibold text-gray-600">
+                        {t("CHECKOUT_REFERENCE", "Ponto de referência")}
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ex: portão azul"
+                        value={referencia}
+                        onChange={(e) => setReferencia(e.target.value)}
+                        className="w-full rounded-2xl border border-gray-200 px-3 py-2 text-sm focus:border-secondary focus:outline-none"
                       />
                     </div>
 
@@ -1321,20 +1335,6 @@ function CheckoutPage() {
                       </p>
                     </div>}
 
-                    {/* Referência */}
-                    <div className="col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-gray-600">
-                        {t("CHECKOUT_REFERENCE", "Ponto de referência")}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Ex: próximo ao mercado, portão azul..."
-                        value={referencia}
-                        onChange={(e) => setReferencia(e.target.value)}
-                        className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
-                      />
-                    </div>
-
                     {/* Obs */}
                     <div className="col-span-2">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
@@ -1356,20 +1356,6 @@ function CheckoutPage() {
                     </p>
                   )}
                 </>
-              )}
-              {isClient && !noPhone && (
-                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-accent/60 px-4 py-3 text-sm text-gray-700">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-secondary"
-                    checked={promoChecked}
-                    disabled={promoOptInMutation.isPending}
-                    onChange={(e) => handlePromoChange(e.target.checked)}
-                  />
-                  <span>
-                    Quero receber promoções no WhatsApp. Para parar, é só responder SAIR.
-                  </span>
-                </label>
               )}
             </div>
           </section>
@@ -1538,6 +1524,20 @@ function CheckoutPage() {
               <p className="text-center text-xs text-gray-500">
                 Preencha seu nome para confirmar.
               </p>
+            )}
+            {isClient && !noPhone && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-accent/60 px-4 py-3 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-secondary"
+                  checked={promoChecked}
+                  disabled={promoOptInMutation.isPending}
+                  onChange={(e) => handlePromoChange(e.target.checked)}
+                />
+                <span>
+                  Quero receber promoções no WhatsApp. Para parar, é só responder SAIR.
+                </span>
+              </label>
             )}
           </section>
         </div>

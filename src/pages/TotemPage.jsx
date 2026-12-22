@@ -271,7 +271,10 @@ function TotemPage() {
       });
       return response.data?.data;
     },
-    onSuccess: (data) => enterCardapio(data, "Entrada liberada!"),
+    onSuccess: (data) => {
+      login(data);
+      navigate("/cardapio");
+    },
     onError: (error, payload) => {
       // Sem internet: o totem continua funcionando. O pedido sai impresso e
       // fica guardado até a conexão voltar.
@@ -314,11 +317,15 @@ function TotemPage() {
     cpfMutation.mutate({ cpf: cleanCpf });
   };
 
+  // O totem não pergunta o nome: o pedido é chamado pelo número.
+  const enterAsGuest = (name = "") => {
+    if (!guestMutation.isPending) guestMutation.mutate({ name });
+  };
+
   const handleGuestSubmit = (event) => {
     event.preventDefault();
 
-    // Nome é opcional: sem nome o pedido sai como "Cliente".
-    guestMutation.mutate({ name: guestName.trim() });
+    enterAsGuest(guestName.trim());
   };
 
   const handleRegisterSubmit = (event) => {
@@ -351,6 +358,7 @@ function TotemPage() {
     // (no Fully Kiosk o pedido de tela cheia pode não responder nunca).
     requestTotemFullscreen();
     setStep("identify");
+    if (!TOTEM_CPF_LOGIN_ENABLED) enterAsGuest();
   };
 
   if (totemLoading) {
@@ -434,35 +442,23 @@ function TotemPage() {
         ) : null}
 
         {step === "identify" && !TOTEM_CPF_LOGIN_ENABLED ? (
-          <form
-            onSubmit={handleGuestSubmit}
-            className="flex w-full max-w-2xl flex-col items-center"
-          >
+          // Só aparece enquanto o cardápio abre; se der erro, o botão tenta de novo
+          <div className="flex w-full max-w-2xl flex-col items-center">
             <img
               src="/LogoDuBob.png"
               alt="Dubob"
               className="h-48 w-auto rounded-[2.5rem] shadow-2xl ring-4 ring-white/15 sm:h-60"
               draggable="false"
             />
-            <div className="mt-14 w-full space-y-5">
-              <input
-                className="w-full rounded-2xl border-4 border-transparent bg-white px-7 py-7 text-center text-3xl font-bold text-primary shadow-2xl outline-none transition placeholder:font-semibold placeholder:text-text-muted/60 focus:border-gold"
-                type="text"
-                autoComplete="off"
-                placeholder="Seu nome (opcional)"
-                aria-label="Seu nome (opcional)"
-                value={guestName}
-                onChange={(event) => setGuestName(event.target.value)}
-              />
-              <button
-                className="w-full rounded-2xl bg-secondary px-6 py-7 text-3xl font-black uppercase tracking-wide text-white shadow-card transition hover:bg-primary disabled:cursor-not-allowed disabled:opacity-60"
-                type="submit"
-                disabled={guestMutation.isPending}
-              >
-                {guestMutation.isPending ? "Abrindo..." : "Toque para pedir"}
-              </button>
-            </div>
-          </form>
+            <button
+              className="mt-14 w-full rounded-2xl bg-secondary px-6 py-7 text-3xl font-black uppercase tracking-wide text-white shadow-card transition hover:bg-primary disabled:cursor-not-allowed"
+              type="button"
+              onClick={() => enterAsGuest()}
+              disabled={guestMutation.isPending}
+            >
+              {guestMutation.isPending ? "Abrindo o cardápio..." : "Toque para pedir"}
+            </button>
+          </div>
         ) : step === "identify" ? (
           <div className="grid w-full gap-6 lg:grid-cols-2">
             <form
