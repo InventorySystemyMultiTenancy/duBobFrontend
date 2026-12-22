@@ -234,6 +234,11 @@ function NewOrderCard({ order, now, onAccept, accepting, onRefuse, refusing }) {
       <div className="space-y-3 p-4">
         <OrderDetails order={order} />
         {ifood && <IfoodOrderPanel order={order} canCancel />}
+        {ifood && !order.externalPayload?.confirmado && (
+          <p className="rounded-2xl bg-red-600 p-3 text-center text-sm font-extrabold text-white">
+            ⏱ Aceite logo: o iFood cancela sozinho em poucos minutos.
+          </p>
+        )}
 
         {choosingPayment ? (
           <div className="rounded-2xl bg-green-50 p-3 ring-1 ring-green-200">

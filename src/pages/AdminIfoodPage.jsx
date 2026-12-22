@@ -37,7 +37,6 @@ export default function AdminIfoodPage() {
         clientId: data.config.clientId ?? "",
         clientSecret: "",
         merchantId: data.config.merchantId ?? "",
-        autoConfirmar: data.config.autoConfirmar ?? true,
         ...edits,
       }
     : null;
@@ -74,7 +73,6 @@ export default function AdminIfoodPage() {
     salvar.mutate({
       clientId: form.clientId,
       merchantId: form.merchantId,
-      autoConfirmar: form.autoConfirmar,
       ...(form.clientSecret.trim() ? { clientSecret: form.clientSecret.trim() } : {}),
     });
 
@@ -233,21 +231,11 @@ export default function AdminIfoodPage() {
                     onChange={(e) => setForm({ ...form, merchantId: e.target.value })}
                   />
                 </label>
-                <label className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="mt-1 h-4 w-4"
-                    checked={form.autoConfirmar}
-                    onChange={(e) => setForm({ ...form, autoConfirmar: e.target.checked })}
-                  />
-                  <span className="text-sm">
-                    <strong>Confirmar pedidos automaticamente</strong>
-                    <span className="block text-smoke">
-                      Desligado, o pedido só é confirmado quando a cozinha começa o preparo. O
-                      iFood cancela pedidos não confirmados em poucos minutos.
-                    </span>
-                  </span>
-                </label>
+                <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                  Os pedidos do iFood só são aceitos por alguém no <strong>Painel Delivery</strong>.
+                  Deixe o painel aberto: o iFood cancela em poucos minutos o pedido que ninguém
+                  aceitar.
+                </p>
                 <button
                   type="button"
                   disabled={salvar.isPending}

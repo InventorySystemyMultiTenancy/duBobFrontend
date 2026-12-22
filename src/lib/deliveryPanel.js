@@ -28,8 +28,6 @@ export function isDeliveryPanelOrder(order) {
 export function isAcceptedOrder(order) {
   return (
     Boolean(order?.externalPayload?.aceite) ||
-    // iFood confirmado direto no app do iFood conta como aceito
-    Boolean(order?.externalPayload?.confirmado) ||
     order?.status !== "RECEBIDO"
   );
 }
