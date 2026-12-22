@@ -84,11 +84,11 @@ function TotemOrderItem({
       </ul>
 
       {suggestions.length > 0 && (
-        <div className="mt-[1.5vh] rounded-2xl bg-white p-[1.5vh]">
-          <p className="text-[clamp(1.4rem,2.6vh,2.25rem)] font-black text-secondary">
+        <div className="mt-[1vh] rounded-2xl bg-white p-[1vh]">
+          <p className="text-[clamp(1.1rem,1.9vh,1.7rem)] font-black text-secondary">
             Que tal adicionar?
           </p>
-          <div className="mt-[1vh] grid grid-cols-2 gap-3">
+          <div className="mt-[0.6vh] grid grid-cols-2 gap-2">
             {visible.map((option) => {
               const selected = addons.some((addon) => addon.id === option.id);
               return (
@@ -98,18 +98,18 @@ function TotemOrderItem({
                   disabled={disabled}
                   aria-pressed={selected}
                   onClick={() => onToggleAddon(option)}
-                  className={`flex flex-col items-center justify-center rounded-2xl border-4 px-3 py-[1vh] text-center font-black active:scale-[0.97] disabled:opacity-60 ${
+                  className={`flex flex-col items-center justify-center rounded-xl border-2 px-2 py-[0.6vh] text-center font-black active:scale-[0.97] disabled:opacity-60 ${
                     selected
                       ? "border-secondary bg-secondary text-white"
                       : "border-secondary/30 bg-white text-primary"
                   }`}
                 >
-                  <span className="text-[clamp(1.3rem,2.5vh,2.1rem)] leading-tight">
+                  <span className="text-[clamp(1.05rem,1.8vh,1.6rem)] leading-tight">
                     {selected ? "✓ " : "+ "}
                     {option.name}
                   </span>
                   <span
-                    className={`text-[clamp(1.1rem,2.1vh,1.75rem)] ${selected ? "text-white" : "text-secondary"}`}
+                    className={`text-[clamp(0.95rem,1.5vh,1.35rem)] leading-tight ${selected ? "text-white" : "text-secondary"}`}
                   >
                     {selected ? "Adicionado" : `+ ${currency(option.price)}`}
                   </span>
@@ -121,7 +121,7 @@ function TotemOrderItem({
             <button
               type="button"
               onClick={() => setShowAll((current) => !current)}
-              className="mt-[1vh] w-full rounded-2xl py-[1vh] text-[clamp(1.2rem,2.3vh,1.9rem)] font-black text-secondary underline"
+              className="mt-[0.5vh] w-full rounded-2xl py-[0.8vh] text-[clamp(1.05rem,1.7vh,1.5rem)] font-black text-secondary underline"
             >
               {showAll ? "Ver menos" : `Ver todos (${suggestions.length})`}
             </button>
@@ -134,7 +134,7 @@ function TotemOrderItem({
           type="button"
           disabled={disabled}
           onClick={onRemove}
-          className="rounded-2xl border-4 border-red-200 bg-white px-5 py-[1vh] text-[clamp(1.3rem,2.5vh,2.1rem)] font-black text-red-600 active:scale-[0.97] disabled:opacity-50"
+          className="min-h-11 rounded-xl border-2 border-red-200 bg-white px-4 py-[0.6vh] text-[clamp(1rem,1.7vh,1.5rem)] font-black text-red-600 active:scale-[0.97] disabled:opacity-50"
         >
           🗑️ Remover
         </button>

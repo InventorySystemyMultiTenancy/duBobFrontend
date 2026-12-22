@@ -1051,7 +1051,7 @@ function CheckoutPage() {
                   type="button"
                   disabled={!canConfirm}
                   onClick={handleTotemCashCheckout}
-                  className="mx-auto block rounded-full border-2 border-emerald-600 bg-white px-6 py-[0.7vh] text-[clamp(1rem,1.5vh,1.4rem)] font-bold text-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mx-auto block rounded-full border-2 border-emerald-700 bg-emerald-700 px-6 py-[0.7vh] text-[clamp(1rem,1.5vh,1.4rem)] font-bold text-white shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   💵 Pagar em dinheiro no caixa
                 </button>
