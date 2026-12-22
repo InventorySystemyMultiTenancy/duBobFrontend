@@ -422,48 +422,8 @@ function HomePage() {
         </div>
       </section>
 
-      {/* ── Cardápio em imagem ───────────────────────────────── */}
-      <section className="py-14 sm:py-20">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="max-w-xl">
-            <h2 className="font-display text-3xl font-bold text-primary sm:text-4xl">
-              {t("HOME_MENU_TITLE", "Preços e sabores")}
-            </h2>
-            <p className="mt-2 text-base text-text-muted">
-              {t(
-                "HOME_MENU_DESC",
-                "Confira o cardápio completo. Toque para ampliar.",
-              )}
-            </p>
-          </div>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            {MENU_BOARDS.map((board, index) => (
-              <button
-                key={board.image}
-                type="button"
-                onClick={() => openLightbox(MENU_BOARDS, index)}
-                className="group overflow-hidden rounded-3xl bg-white text-left shadow-card ring-1 ring-primary/5 transition hover:-translate-y-1 hover:shadow-card-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-secondary/40"
-              >
-                <img
-                  src={board.image}
-                  alt={board.title}
-                  loading="lazy"
-                  className="aspect-[1266/899] w-full object-cover"
-                />
-                <span className="flex items-center justify-between px-5 py-4 font-display text-lg font-semibold text-primary">
-                  {board.title.replace("Cardápio — ", "")}
-                  <span className="text-sm font-bold text-secondary">
-                    Ampliar
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── Chamada final ────────────────────────────────────── */}
-      <section className="px-5 pb-14 sm:px-8 sm:pb-20">
+      <section className="px-5 py-14 sm:px-8 sm:py-20">
         <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-secondary to-primary px-6 py-12 text-center text-white sm:px-12 sm:py-16">
           <div
             className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-gold/20 blur-2xl"
