@@ -110,7 +110,7 @@ function PaymentChoice({ onPaid, onUnpaid, unpaidLabel, busy }) {
           type="button"
           disabled={busy}
           onClick={onUnpaid}
-          className="ui-btn ui-btn-sm ui-btn-outline w-full"
+          className="ui-btn ui-btn-accent w-full border-2 border-gold py-3 text-base hover:border-primary"
         >
           {unpaidLabel}
         </button>

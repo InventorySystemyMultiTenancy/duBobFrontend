@@ -35,7 +35,6 @@ import CardapioPage from "./pages/CardapioPage.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
 import CheckoutReturnPage from "./pages/CheckoutReturnPage.jsx";
 import ClientDashboardPage from "./pages/ClientDashboardPage.jsx";
-import HomePage from "./pages/HomePage.jsx";
 import TotemPage from "./pages/TotemPage.jsx";
 const KitchenPage = lazyPage(() => import("./pages/KitchenPage.jsx"));
 const DeliveryPanelPage = lazyPage(() => import("./pages/DeliveryPanelPage.jsx"));
@@ -61,11 +60,13 @@ import { clearTotemMode, TOTEM_SLUG_KEY } from "./lib/totemMode.js";
 import { useAuth } from "./hooks/useAuth.js";
 import { MESA_MODE_VISUAL } from "./lib/roleHome.js";
 
+// O link do site abre direto no cardápio. A página de apresentação
+// (pages/HomePage.jsx) saiu de uso a pedido da loja.
 function HomeEntry() {
   const params = new URLSearchParams(window.location.search);
   if (params.get("normal") === "1" || params.get("sairTotem") === "1") {
     clearTotemMode();
-    return <HomePage />;
+    return <Navigate to="/cardapio" replace />;
   }
 
   if (localStorage.getItem("pc_totem_mode") === "true") {
@@ -73,7 +74,7 @@ function HomeEntry() {
     return <Navigate to={totemSlug ? `/${totemSlug}` : "/totem"} replace />;
   }
 
-  return <HomePage />;
+  return <Navigate to="/cardapio" replace />;
 }
 
 function ExitTotemEntry() {
