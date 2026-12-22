@@ -152,8 +152,9 @@ function AppRoutes() {
 
         <Route
           element={
-            // Mesmos perfis que a API aceita em POST /api/orders
-            <PrivateRoute allowedRoles={["CLIENTE", "ADMIN"]} />
+            // Mesmos perfis que a API aceita em POST /api/orders. Visitante
+            // também entra: a sessão dele é criada ao confirmar o pedido.
+            <PrivateRoute allowedRoles={["CLIENTE", "ADMIN"]} allowVisitor />
           }
         >
           <Route path="/checkout" element={<CheckoutPage />} />

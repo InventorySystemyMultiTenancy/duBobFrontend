@@ -22,7 +22,6 @@ function LoginPage() {
   const [loginForm, setLoginForm] = useState({ identifier: "", password: "" });
   const [registerForm, setRegisterForm] = useState({
     name: "",
-    cpf: "",
     email: "",
     phone: "",
     password: "",
@@ -71,7 +70,7 @@ function LoginPage() {
 
   const onRegisterSubmit = (e) => {
     e.preventDefault();
-    const { name, cpf, email, phone, password, address, whatsappPromo } =
+    const { name, email, phone, password, address, whatsappPromo } =
       registerForm;
     if (!email && !phone) {
       toast.error("Informe email ou telefone");
@@ -79,7 +78,6 @@ function LoginPage() {
     }
     registerMutation.mutate({
       name,
-      cpf: cpf || undefined,
       email: email || undefined,
       phone: phone || undefined,
       password,
@@ -162,19 +160,13 @@ function LoginPage() {
                 {t("LOGIN_TITLE", "Bem-vindo")}
               </h1>
               <p className="mt-1 text-sm text-gray-500">
-                {t(
-                  "LOGIN_SUBTITLE",
-                "Entre com email, telefone ou CPF para continuar.",
-                )}
+                Entre com email ou telefone para continuar.
               </p>
               <form onSubmit={onLoginSubmit} className="mt-6 space-y-4">
                 <input
                   type="text"
                   required
-                  placeholder={t(
-                    "LOGIN_PH_IDENTIFIER",
-                    "Email, telefone ou CPF",
-                  )}
+                  placeholder="Email ou telefone"
                   value={loginForm.identifier}
                   onChange={(e) =>
                     setLoginForm((p) => ({ ...p, identifier: e.target.value }))
@@ -218,16 +210,6 @@ function LoginPage() {
                   value={registerForm.name}
                   onChange={(e) =>
                     setRegisterForm((p) => ({ ...p, name: e.target.value }))
-                  }
-                  className={INPUT_CLS}
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="CPF (000.000.000-00)"
-                  value={registerForm.cpf}
-                  onChange={(e) =>
-                    setRegisterForm((p) => ({ ...p, cpf: e.target.value }))
                   }
                   className={INPUT_CLS}
                 />

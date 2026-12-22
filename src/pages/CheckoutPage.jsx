@@ -16,7 +16,7 @@ import CardMachineIllustration from "../components/CardMachineIllustration.jsx";
 import toast from "react-hot-toast";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { api } from "../lib/api.js";
@@ -123,7 +123,7 @@ function PixChargeBox({ charge }) {
 
 function CheckoutPage() {
   const navigate = useNavigate();
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, user, login, logout } = useAuth();
   const { t } = useTranslation();
   const { items, subtotal, clearCart, updateItem, removeItem } = useCart();
   const { data: menuProducts = [] } = useMenuProducts();
@@ -261,6 +261,14 @@ function CheckoutPage() {
             : "Seu carrinho está vazio.",
   );
 
+  // Sem login: pede nome e celular; a sessão só é criada ao confirmar
+  const isVisitor = !isAuthenticated && !isTotemMode;
+  const [nome, setNome] = useState("");
+  const visitorSessionRef = useRef(null);
+  // Trava o segundo toque enquanto a sessão e o pedido são criados
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+
   // Address
   const [numero, setNumero] = useState("");
   const [complemento, setComplemento] = useState("");
@@ -306,7 +314,7 @@ function CheckoutPage() {
   };
   // Falha aqui não atrapalha o pedido
   const savePromoChoice = () => {
-    if (!isClient || isTotemMode || !promoChecked || promoOptIn) return;
+    if (!(isClient || isVisitor) || isTotemMode || !promoChecked || promoOptIn) return;
     api
       .put("/me/whatsapp-promo", { aceita: true })
       .catch((error) => console.error("[CheckoutPage] promo opt-in", error));
@@ -390,7 +398,9 @@ function CheckoutPage() {
         paymentMethod,
         deliveryFee,
         contactPhone:
-          deliveryType === "entrega" && celularValido ? celularDigits : undefined,
+          celularValido && (deliveryType === "entrega" || isVisitor || user?.convidado)
+            ? celularDigits
+            : undefined,
         items: items.map(mapItemToApi).filter(Boolean),
       };
 
@@ -416,7 +426,11 @@ function CheckoutPage() {
       const response = await api.post(
         "/orders",
         payload,
-        isTotemMode ? { timeout: totemTimeout() } : undefined,
+        isTotemMode
+          ? { timeout: totemTimeout() }
+          : isVisitor
+            ? { headers: { Authorization: `Bearer ${visitorSessionRef.current.accessToken}` } }
+            : undefined,
       );
       return response.data?.data || response.data;
     },
@@ -610,9 +624,28 @@ function CheckoutPage() {
     }
   };
 
+  // Cliente temporário só para este pedido. Se o pedido falhar, a próxima
+  // tentativa usa a mesma sessão (a não ser que o nome tenha mudado).
+  const ensureVisitorSession = async () => {
+    const name = nome.trim();
+    if (visitorSessionRef.current?.user?.name === name) return;
+    const response = await api.post("/auth/totem/guest", { name });
+    visitorSessionRef.current = response.data?.data;
+  };
+
   const handlePresencialCheckout = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
+      if (isVisitor) await ensureVisitorSession();
       await createOrderMutation.mutateAsync("PRESENCIAL");
+      if (isVisitor) {
+        // Fica logado neste aparelho para acompanhar o pedido
+        const { accessToken, user: guest } = visitorSessionRef.current;
+        localStorage.removeItem("dubob_cart_guest");
+        login({ accessToken, user: { ...guest, phone: celularDigits, convidado: true } });
+      }
       savePromoChoice();
       toast.success("Pedido confirmado! Aguarde a cobrança presencial.");
       clearCart();
@@ -630,17 +663,22 @@ function CheckoutPage() {
           ? `${data.error.message}${detailText ? `: ${detailText}` : ""}`
           : "Erro ao criar pedido. Tente novamente.",
       );
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
   const isLoading =
+    submitting ||
     createOrderMutation.isPending ||
     preferenceMutation.isPending ||
     sumupOnlineMutation.isPending ||
     terminalMutation.isPending;
 
+  const visitorReady = nome.trim().length >= 2 && celularValido;
   const canConfirm =
-    isAuthenticated &&
+    (isAuthenticated || (isVisitor && visitorReady)) &&
     items.length > 0 &&
     subtotal > 0 &&
     !isLoading &&
@@ -1132,6 +1170,54 @@ function CheckoutPage() {
           {/* Left: Address + Freight */}
           <section className="space-y-4">
             <div className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-5">
+              {isVisitor && (
+                <div className="mb-5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="font-display text-xl text-primary">Seus dados</h2>
+                    <Link
+                      to="/login?redirect=/checkout"
+                      className="text-xs font-bold text-secondary underline"
+                    >
+                      Já tenho conta
+                    </Link>
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">Não precisa fazer cadastro.</p>
+                  <label className="mt-3 block">
+                    <span className="mb-1 block text-xs font-semibold text-gray-600">Nome *</span>
+                    <input
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Seu nome"
+                      value={nome}
+                      onChange={(e) => setNome(e.target.value)}
+                      maxLength={80}
+                      className="w-full rounded-2xl border border-gray-200 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none"
+                    />
+                  </label>
+                  <label className="mt-3 block">
+                    <span className="mb-1 block text-xs font-semibold text-gray-600">
+                      Celular (WhatsApp) *
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="(43) 98765-4321"
+                      value={celular}
+                      onChange={(e) => setCelular(e.target.value)}
+                      className={`w-full rounded-2xl border px-3 py-2.5 text-sm focus:border-secondary focus:outline-none ${
+                        celular && !celularValido ? "border-red-300" : "border-gray-200"
+                      }`}
+                    />
+                    <span className="mt-1 block text-xs text-gray-500">
+                      {celular && !celularValido
+                        ? "Digite o DDD e o número."
+                        : "Para a loja falar com você sobre o pedido."}
+                    </span>
+                  </label>
+                </div>
+              )}
+
               {/* Tipo de entrega */}
               <div className="mb-5 flex gap-3">
                 <button
@@ -1246,8 +1332,8 @@ function CheckoutPage() {
                       />
                     </div>
 
-                    {/* Celular para os avisos da entrega */}
-                    <div className="col-span-2">
+                    {/* Celular para os avisos da entrega (visitante já informou acima) */}
+                    {!isVisitor && <div className="col-span-2">
                       <label className="mb-1 block text-xs font-semibold text-gray-600">
                         Celular (WhatsApp) *
                       </label>
@@ -1266,7 +1352,7 @@ function CheckoutPage() {
                           ? "Digite o DDD e o número."
                           : "Avisamos por WhatsApp quando o pedido sair para entrega."}
                       </p>
-                    </div>
+                    </div>}
 
                     {/* Referência */}
                     <div className="col-span-2">
@@ -1304,7 +1390,7 @@ function CheckoutPage() {
                   )}
                 </>
               )}
-              {isClient && (
+              {(isClient || isVisitor) && (
                 <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-accent/60 px-4 py-3 text-sm text-gray-700">
                   <input
                     type="checkbox"
@@ -1481,6 +1567,11 @@ function CheckoutPage() {
                   ? "Pagar com Mercado Pago →"
                   : "Confirmar Pedido →"}
             </button>
+            {isVisitor && !visitorReady && (
+              <p className="text-center text-xs text-gray-500">
+                Preencha seu nome e celular para confirmar.
+              </p>
+            )}
           </section>
         </div>
       )}

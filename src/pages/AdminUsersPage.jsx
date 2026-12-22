@@ -100,7 +100,7 @@ function AdminUsersPage() {
     },
     onError: (err) => {
       if (err?.response?.status === 409) {
-        toast.error("E-mail, telefone ou CPF ja cadastrado.");
+        toast.error("E-mail ou telefone já cadastrado.");
         return;
       }
 

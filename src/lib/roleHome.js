@@ -24,10 +24,11 @@ export function getRoleHome(user) {
   return ROLE_HOME[user?.role] ?? "/";
 }
 
-// Para onde vai quem quer finalizar o pedido (carrinho e cardápio)
+// Para onde vai quem quer finalizar o pedido (carrinho e cardápio). Cliente
+// não precisa estar logado: o checkout pede nome, celular e endereço.
 export function getCheckoutPath(user) {
   if (user?.role === "MESA") return "/mesa/checkout";
-  return user ? "/checkout" : "/login?redirect=/checkout";
+  return "/checkout";
 }
 
 const STAFF_HOMES = [

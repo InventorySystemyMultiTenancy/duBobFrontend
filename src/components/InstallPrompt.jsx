@@ -2,10 +2,6 @@ import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "pc_install_prompt_dismissed";
 
-function isMobileDevice() {
-  return window.matchMedia?.("(max-width: 768px)")?.matches;
-}
-
 function isStandaloneMode() {
   return (
     window.matchMedia?.("(display-mode: standalone)")?.matches ||
@@ -17,128 +13,55 @@ function isIosDevice() {
   return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
 }
 
+// Dica de "Adicionar à Tela de Início", só no iPhone. No Android não há aviso
+// de instalar: o do próprio Chrome é bloqueado em main.jsx.
 function InstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [isInstalled, setIsInstalled] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return isStandaloneMode();
-  });
-  const [dismissed, setDismissed] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return localStorage.getItem(STORAGE_KEY) === "true";
-  });
-  const [isMobile, setIsMobile] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return isMobileDevice();
-  });
-  const [isIos, setIsIos] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return isIosDevice();
-  });
+  const [dismissed, setDismissed] = useState(
+    () => localStorage.getItem(STORAGE_KEY) === "true",
+  );
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia("(max-width: 768px)").matches,
+  );
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-
     const mediaQuery = window.matchMedia("(max-width: 768px)");
-    const syncDeviceState = () => {
-      setIsMobile(mediaQuery.matches);
-      setIsIos(isIosDevice());
-    };
-
-    syncDeviceState();
-
-    const handleBeforeInstallPrompt = (event) => {
-      if (!isMobileDevice()) {
-        return;
-      }
-      event.preventDefault();
-      setDeferredPrompt(event);
-    };
-
-    const handleInstalled = () => {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-      localStorage.removeItem(STORAGE_KEY);
-      setDismissed(false);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleInstalled);
-    mediaQuery.addEventListener("change", syncDeviceState);
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt,
-      );
-      window.removeEventListener("appinstalled", handleInstalled);
-      mediaQuery.removeEventListener("change", syncDeviceState);
-    };
+    const sync = () => setIsMobile(mediaQuery.matches);
+    mediaQuery.addEventListener("change", sync);
+    return () => mediaQuery.removeEventListener("change", sync);
   }, []);
 
+  const visible =
+    isIosDevice() &&
+    isMobile &&
+    !dismissed &&
+    !isStandaloneMode() &&
+    localStorage.getItem("pc_totem_mode") !== "true";
+
   useEffect(() => {
-    if (typeof document === "undefined") return;
+    document.body.classList.toggle("install-prompt-open", visible);
+    return () => document.body.classList.remove("install-prompt-open");
+  }, [visible]);
 
-    document.body.classList.toggle(
-      "install-prompt-open",
-      (!!deferredPrompt || (isIos && isMobile)) && !dismissed && !isInstalled,
-    );
-
-    return () => {
-      document.body.classList.remove("install-prompt-open");
-    };
-  }, [deferredPrompt, dismissed, isInstalled, isIos, isMobile]);
-
-  if (localStorage.getItem("pc_totem_mode") === "true") return null;
-
-  const handleInstall = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    await deferredPrompt.userChoice.catch(() => null);
-    setDeferredPrompt(null);
-  };
+  if (!visible) return null;
 
   const handleDismiss = () => {
     localStorage.setItem(STORAGE_KEY, "true");
     setDismissed(true);
   };
 
-  if (dismissed || isInstalled || !isMobile) return null;
-
-  const showIosInstructions = isIos && !deferredPrompt;
-
-  if (!deferredPrompt && !showIosInstructions) return null;
-
   return (
     <aside className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-3xl border border-primary/10 bg-white/95 p-4 shadow-2xl backdrop-blur">
       <p className="text-sm font-bold text-gray-900">
         Instale o app da Dubob
       </p>
-      {showIosInstructions ? (
-        <p className="mt-1 text-xs leading-relaxed text-gray-600">
-          No iPhone, toque em Compartilhar e depois em Adicionar a Tela de
-          Inicio.
-        </p>
-      ) : (
-        <p className="mt-1 text-xs leading-relaxed text-gray-600">
-          Abra mais rápido no celular e use como se fosse um app na tela
-          inicial.
-        </p>
-      )}
+      <p className="mt-1 text-xs leading-relaxed text-gray-600">
+        No iPhone, toque em Compartilhar e depois em Adicionar a Tela de
+        Inicio.
+      </p>
       <div className="mt-4 flex gap-2">
-        {!showIosInstructions ? (
-          <button
-            type="button"
-            onClick={handleInstall}
-            className="flex-1 rounded-2xl bg-secondary px-4 py-3 text-sm font-bold text-white transition hover:bg-ember"
-          >
-            Instalar
-          </button>
-        ) : (
-          <div className="flex-1 rounded-2xl bg-amber-50 px-4 py-3 text-center text-xs font-semibold text-amber-800">
-            Safari iPhone
-          </div>
-        )}
+        <div className="flex-1 rounded-2xl bg-amber-50 px-4 py-3 text-center text-xs font-semibold text-amber-800">
+          Safari iPhone
+        </div>
         <button
           type="button"
           onClick={handleDismiss}

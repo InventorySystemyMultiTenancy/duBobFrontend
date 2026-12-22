@@ -20,6 +20,11 @@ if (shouldForceExitTotem()) {
   clearTotemMode();
 }
 
+// Sem aviso de "instalar app" no Android: o Chrome mostraria o dele sozinho.
+if (/android/i.test(navigator.userAgent)) {
+  window.addEventListener("beforeinstallprompt", (event) => event.preventDefault());
+}
+
 // Service worker antigo do site: sempre removido. O do totem (guarda o site
 // para funcionar sem internet) só fica no aparelho em modo totem; fora dele
 // sai junto com as cópias guardadas.

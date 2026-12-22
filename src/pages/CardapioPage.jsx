@@ -8,6 +8,7 @@ import Navbar from "../components/Navbar.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { api } from "../lib/api.js";
+import SizeTile from "../components/SizeTile.jsx";
 import { getCheckoutPath } from "../lib/roleHome.js";
 import { useTranslation } from "../context/I18nContext.jsx";
 import MilkShake1 from "/milkshake1.webp";
@@ -1450,13 +1451,12 @@ function GuidedMenu({
               {productType === "milkshake" && step === "tamanho" && (
                 <div className={fewOptionsGrid(big, true)}>
                   {/* Preço de cada tamanho (riscado o normal quando está em promoção) */}
-                  {selectedLine.sizes.map((size) => (
-                    <OptionTile
+                  {selectedLine.sizes.map((size, index) => (
+                    <SizeTile
                       key={size.id}
                       big={big}
-                      fill
-                      title={size.label}
-                      detail={size.ml}
+                      size={size}
+                      index={index}
                       price={size.price ? fmt(size.price) : undefined}
                       oldPrice={
                         Number(size.originalPrice) > size.price ? fmt(size.originalPrice) : null
@@ -1579,13 +1579,12 @@ function GuidedMenu({
               {productType === "acai" && step === "tamanho" && (
                 <div className={fewOptionsGrid(big, true)}>
                   {/* Preço de cada tamanho (riscado o normal quando está em promoção) */}
-                  {acaiSizesForMode.map((size) => (
-                    <OptionTile
+                  {acaiSizesForMode.map((size, index) => (
+                    <SizeTile
                       key={size.id}
                       big={big}
-                      fill
-                      title={size.label}
-                      detail={size.ml}
+                      size={size}
+                      index={index}
                       price={size.price ? fmt(size.price) : undefined}
                       oldPrice={
                         Number(size.originalPrice) > size.price ? fmt(size.originalPrice) : null
