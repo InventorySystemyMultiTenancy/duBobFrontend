@@ -42,7 +42,7 @@ export function isAwaitingAcceptance(order) {
 const PAYMENT_LABELS = {
   PIX: "Pix",
   DINHEIRO: "Dinheiro",
-  PRESENCIAL: "Cartão na entrega",
+  PRESENCIAL: "Pix ou cartão na entrega",
   CREDITO: "Cartão de crédito",
   DEBITO: "Cartão de débito",
   PAGAR_DEPOIS: "Paga na entrega",

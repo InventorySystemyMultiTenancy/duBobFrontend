@@ -45,7 +45,7 @@ const TOTEM_OFFLINE_DONE_SECONDS = 15;
 // Pagar em dinheiro no caixa pelo totem
 const TOTEM_CASH_PAYMENT = true;
 // Pagamento online (Pix/cartão pelo site) desligado a pedido da loja: o cliente
-// paga com cartão na entrega ou retirada. Para voltar a mostrar, troque para true.
+// paga com Pix ou cartão na maquininha, na entrega ou retirada. Para voltar a mostrar, troque para true.
 const ONLINE_PAYMENT = false;
 
 const currency = (v) =>
@@ -358,7 +358,7 @@ function CheckoutPage() {
         notes: [
           notes,
           referencia ? `Ref: ${referencia}` : "",
-          paymentMethod === "PRESENCIAL" ? "Pagamento na entrega: SOMENTE CARTÃO" : "",
+          paymentMethod === "PRESENCIAL" ? "Pagamento na entrega: PIX OU CARTÃO" : "",
         ]
           .filter(Boolean)
           .join(" | "),
@@ -1404,7 +1404,7 @@ function CheckoutPage() {
                         : "text-gray-500 hover:text-gray-700"
                     }`}
                   >
-                    💳 Na entrega (só cartão)
+                    💳 Na entrega (Pix ou cartão)
                   </button>
                 </div>
               )}
@@ -1453,10 +1453,10 @@ function CheckoutPage() {
               ) : (
                 <div className="mt-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
                   <p className="text-base font-black text-amber-900">
-                    💳 Pagamento na {deliveryType === "retirada" ? "retirada" : "entrega"}: SOMENTE CARTÃO
+                    💳 Pagamento na {deliveryType === "retirada" ? "retirada" : "entrega"}: PIX OU CARTÃO
                   </p>
                   <p className="mt-1 text-sm font-semibold text-amber-800">
-                    Débito ou crédito na maquininha{deliveryType === "retirada" ? " da loja" : " do entregador"}.{" "}
+                    Pix, débito ou crédito na maquininha{deliveryType === "retirada" ? " da loja" : " do entregador"}.{" "}
                     <strong>Não aceitamos dinheiro.</strong>
                   </p>
                   <p className="mt-2 text-xs font-bold text-amber-800">
