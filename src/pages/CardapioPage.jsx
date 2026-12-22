@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cloudinaryImage } from "../lib/cloudinaryImage.js";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import CartDrawer from "../components/CartDrawer.jsx";
 import ChamarGarcomButton from "../components/ChamarGarcomButton.jsx";
 import Navbar from "../components/Navbar.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { api } from "../lib/api.js";
+import { getCheckoutPath } from "../lib/roleHome.js";
 import { useTranslation } from "../context/I18nContext.jsx";
 import MilkShake1 from "/milkshake1.webp";
 import acai1 from "/acai1.webp";
@@ -388,7 +389,18 @@ function buildAcaiOptions(products) {
 // colocar o item; por padrão abre o carrinho.
 export function MenuBuilder({ afterAdd }) {
   const { addItem, openCart } = useCart();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const { t } = useTranslation();
+  // Site: o açaí termina em "Pedir mais" ou "Finalizar pedido", sem abrir o
+  // carrinho. Totem e caixa continuam com um botão só.
+  const canChooseNext =
+    !afterAdd && localStorage.getItem("pc_totem_mode") !== "true";
+  const afterAcaiAdd = (next) => {
+    if (next === "mais") return;
+    if (next === "finalizar") navigate(getCheckoutPath(user));
+    else (afterAdd ?? openCart)();
+  };
 
   // Produtos já com o preço das promoções valendo agora
   const { data: products = [], isLoading, isError } = useMenuProducts();
@@ -464,8 +476,8 @@ export function MenuBuilder({ afterAdd }) {
   };
   const acaiOptions = buildAcaiOptions(products);
 
-  const handleAcaiAdd = ({ mode, size, flavor, complements, premium = [] }) => {
-    if (mode === "puro") return handleAcaiPuroAdd({ size, complements, premium });
+  const handleAcaiAdd = ({ mode, size, flavor, complements, premium = [], next }) => {
+    if (mode === "puro") return handleAcaiPuroAdd({ size, complements, premium, next });
     const product =
       products.find((p) => p.id === "db_acai_copo") ||
       products.find((p) => p.id === "db_acai_tradicional") ||
@@ -515,13 +527,13 @@ export function MenuBuilder({ afterAdd }) {
         addonIds: extraAddon.map((addon) => addon.id),
       },
     });
-    (afterAdd ?? openCart)();
+    afterAcaiAdd(next);
     return key;
   };
 
   // Açaí puro: sem sabor; cada complemento (antes incluso) é um adicional de
   // R$ 2,50 e os premium/sugestão continuam com o próprio preço.
-  const handleAcaiPuroAdd = ({ size, complements, premium }) => {
+  const handleAcaiPuroAdd = ({ size, complements, premium, next }) => {
     const product = products.find((p) => p.id === ACAI_PURO_PRODUCT_ID);
     if (!product?.id) return;
 
@@ -563,7 +575,7 @@ export function MenuBuilder({ afterAdd }) {
         addonIds: addons.map((addon) => addon.id),
       },
     });
-    (afterAdd ?? openCart)();
+    afterAcaiAdd(next);
     return key;
   };
 
@@ -607,6 +619,7 @@ export function MenuBuilder({ afterAdd }) {
         acaiOptions={acaiOptions}
         onAddMilkshake={handleGuidedAdd}
         onAddAcai={handleAcaiAdd}
+        canChooseNext={canChooseNext}
       />
 
       {isError && (
@@ -727,6 +740,7 @@ function GuidedMenu({
   acaiOptions,
   onAddMilkshake,
   onAddAcai,
+  canChooseNext = false,
 }) {
   const isTotemMode = localStorage.getItem("pc_totem_mode") === "true";
   // ?tipo=acai | ?tipo=milkshake (links da home) já abre o fluxo escolhido
@@ -1029,14 +1043,21 @@ function GuidedMenu({
     scrollTop();
   };
 
-  const addAcai = () => {
+  // next: "mais" ou "finalizar" (site); sem ele, abre o carrinho
+  const addAcai = (next) => {
     const itemKey = onAddAcai({
+      next,
       mode: acaiMode,
       size: selectedAcaiSize,
       flavor: selectedAcaiFlavor,
       complements: selectedComplements,
       premium: selectedPremium,
     });
+    if (next) {
+      // O carrinho não abriu: não há "Voltar" para oferecer nele
+      if (itemKey) finishItem(null);
+      return;
+    }
     finishItem(itemKey, {
       type: "acai",
       step: "complementos",
@@ -1744,7 +1765,9 @@ function GuidedMenu({
               }`}
               total={fmt(acaiTotal)}
               disabled={!isProductReady || (!isAcaiPuro && complementsChosen === 0)}
-              onConfirm={addAcai}
+              onConfirm={() => addAcai()}
+              onMore={canChooseNext ? () => addAcai("mais") : undefined}
+              onFinish={() => addAcai("finalizar")}
             />
           )}
         </div>
@@ -1978,15 +2001,48 @@ function ComplementsSummary({ big, rows, complements, premium, puroPrice = null 
   );
 }
 
-// Barra fixa embaixo com o resumo e o botão de colocar no carrinho.
+// Barra fixa embaixo com o resumo e o botão de colocar no carrinho (no site,
+// com onMore, são dois: pedir mais ou finalizar).
 // No totem fica centralizada e esconde o carrinho flutuante enquanto aparece,
 // para nada ficar por cima do botão.
-function ConfirmBar({ big, summary, detail, total, disabled, onConfirm }) {
+function ConfirmBar({ big, summary, detail, total, disabled, onConfirm, onMore, onFinish }) {
   useEffect(() => {
     if (!big) return undefined;
     document.body.classList.add("totem-confirm-bar-open");
     return () => document.body.classList.remove("totem-confirm-bar-open");
   }, [big]);
+
+  if (onMore) {
+    return (
+      <div className="sticky bottom-0 z-[60] -mx-4 mt-6 border-t-2 border-primary/10 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-black text-primary">{summary}</p>
+            {detail && <p className="text-xs font-semibold text-primary/70">{detail}</p>}
+          </div>
+          <p className="shrink-0 text-2xl font-black text-secondary">{total}</p>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onMore}
+            className="ui-btn ui-btn-accent min-h-14 px-3 text-base"
+          >
+            + Pedir mais
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onFinish}
+            className="ui-btn ui-btn-primary min-h-14 px-3 text-base"
+          >
+            Finalizar pedido
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

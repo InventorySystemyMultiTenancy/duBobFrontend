@@ -4,6 +4,7 @@ import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { useTranslation } from "../context/I18nContext.jsx";
 import CartProductCard from "./CartProductCard.jsx";
+import { getCheckoutPath } from "../lib/roleHome.js";
 import { useMenuProducts } from "../lib/useMenuProducts.js";
 import { spokenList, spokenPrice, useTotemVoice } from "../lib/totemVoice.js";
 import {
@@ -91,13 +92,7 @@ function CartDrawer() {
 
   const goToCheckout = () => {
     closeCart();
-    if (user?.role === "MESA") {
-      navigate("/mesa/checkout");
-    } else if (!isAuthenticated) {
-      navigate("/login?redirect=/checkout");
-    } else {
-      navigate("/checkout");
-    }
+    navigate(getCheckoutPath(isAuthenticated ? user : null));
   };
 
   // Botões do rodapé: no totem crescem junto com a altura da tela

@@ -272,7 +272,7 @@ function CheckoutPage() {
 
   // Caixinha "Quero receber promoções no WhatsApp" (salva na hora)
   const isClient = user?.role === "CLIENTE";
-  const { data: promoOptIn = false, refetch: refetchPromoOptIn } = useQuery({
+  const { data: promoOptIn, refetch: refetchPromoOptIn } = useQuery({
     queryKey: ["whatsapp-promo-optin"],
     queryFn: async () => Boolean((await api.get("/me/whatsapp-promo")).data?.data?.aceita),
     enabled: isAuthenticated && isClient && !isTotemMode,
@@ -289,6 +289,28 @@ function CheckoutPage() {
     },
     onError: () => toast.error("Não foi possível salvar sua preferência."),
   });
+  // Promoções vêm marcadas (pedido da loja), mas só valem quando o cliente
+  // confirma o pedido. Quem já desmarcou uma vez continua desmarcado.
+  const promoRefusedKey = `dubob_promo_recusou_${user?.id ?? ""}`;
+  const [promoChoice, setPromoChoice] = useState(null);
+  const promoChecked =
+    promoChoice ?? (promoOptIn || localStorage.getItem(promoRefusedKey) !== "1");
+  const handlePromoChange = (checked) => {
+    setPromoChoice(checked);
+    if (checked) {
+      localStorage.removeItem(promoRefusedKey);
+    } else {
+      localStorage.setItem(promoRefusedKey, "1");
+      if (promoOptIn) promoOptInMutation.mutate(false);
+    }
+  };
+  // Falha aqui não atrapalha o pedido
+  const savePromoChoice = () => {
+    if (!isClient || isTotemMode || !promoChecked || promoOptIn) return;
+    api
+      .put("/me/whatsapp-promo", { aceita: true })
+      .catch((error) => console.error("[CheckoutPage] promo opt-in", error));
+  };
   const [rua, setRua] = useState("");
   const [notes, setNotes] = useState("");
   const [, setPollStatus] = useState("PENDENTE");
@@ -591,6 +613,7 @@ function CheckoutPage() {
   const handlePresencialCheckout = async () => {
     try {
       await createOrderMutation.mutateAsync("PRESENCIAL");
+      savePromoChoice();
       toast.success("Pedido confirmado! Aguarde a cobrança presencial.");
       clearCart();
       navigate("/dashboard");
@@ -1281,11 +1304,25 @@ function CheckoutPage() {
                   )}
                 </>
               )}
+              {isClient && (
+                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-accent/60 px-4 py-3 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 accent-secondary"
+                    checked={promoChecked}
+                    disabled={promoOptInMutation.isPending}
+                    onChange={(e) => handlePromoChange(e.target.checked)}
+                  />
+                  <span>
+                    Quero receber promoções no WhatsApp. Para parar, é só responder SAIR.
+                  </span>
+                </label>
+              )}
             </div>
           </section>
 
           {/* Right: Summary + Payment */}
-          <section className="space-y-4">
+          <section className="space-y-4 pb-16 lg:pb-0">
             <div className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-5">
               <h2 className="font-display text-xl text-primary">Resumo</h2>
               <ul className="mt-4 space-y-2 text-sm">
@@ -1327,7 +1364,9 @@ function CheckoutPage() {
             </div>
 
             <div className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-5">
-              <h2 className="font-display text-xl text-primary">Pagamento</h2>
+              <h2 className="font-display text-xl text-primary">
+                Pagamento somente na {deliveryType === "retirada" ? "retirada" : "entrega"}
+              </h2>
               {ONLINE_PAYMENT && (
                 <div className="mt-3 flex rounded-2xl border border-gray-200 bg-gray-50 p-1">
                   <button
@@ -1398,7 +1437,7 @@ function CheckoutPage() {
                 </div>
               ) : (
                 <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-primary/10">
-                  <ul className="grid grid-cols-3 gap-2 p-3">
+                  <ul className="grid grid-cols-3 gap-2 p-2">
                     {[
                       { icon: "💠", label: "Pix" },
                       { icon: "💳", label: "Débito" },
@@ -1406,36 +1445,21 @@ function CheckoutPage() {
                     ].map(({ icon, label }) => (
                       <li
                         key={label}
-                        className="flex flex-col items-center gap-1 rounded-xl bg-secondary/10 px-1 py-3 text-base font-black text-primary"
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-secondary/10 px-1 py-2.5 text-sm font-black text-primary"
                       >
-                        <span aria-hidden="true" className="text-2xl leading-none">
+                        <span aria-hidden="true" className="text-lg leading-none">
                           {icon}
                         </span>
                         {label}
                       </li>
                     ))}
                   </ul>
-                  <p className="bg-red-600 px-3 py-2.5 text-center text-base font-black text-white">
+                  <p className="bg-red-600 px-3 py-2 text-center text-base font-black text-white">
                     🚫 Não aceitamos dinheiro
                   </p>
                 </div>
               )}
             </div>
-
-            {isClient && (
-              <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-2xl bg-accent/60 px-4 py-3 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 accent-secondary"
-                  checked={promoOptIn}
-                  disabled={promoOptInMutation.isPending}
-                  onChange={(e) => promoOptInMutation.mutate(e.target.checked)}
-                />
-                <span>
-                  Quero receber promoções no WhatsApp. Para parar, é só responder SAIR.
-                </span>
-              </label>
-            )}
 
             <button
               type="button"

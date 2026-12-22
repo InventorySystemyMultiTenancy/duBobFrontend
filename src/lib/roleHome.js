@@ -24,6 +24,12 @@ export function getRoleHome(user) {
   return ROLE_HOME[user?.role] ?? "/";
 }
 
+// Para onde vai quem quer finalizar o pedido (carrinho e cardápio)
+export function getCheckoutPath(user) {
+  if (user?.role === "MESA") return "/mesa/checkout";
+  return user ? "/checkout" : "/login?redirect=/checkout";
+}
+
 const STAFF_HOMES = [
   ...new Set(
     Object.entries(ROLE_HOME)
