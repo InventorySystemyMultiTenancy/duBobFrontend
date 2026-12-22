@@ -57,6 +57,26 @@ function paymentMethodLabel(method) {
   return PAYMENT_METHOD_LABEL[method] ?? method;
 }
 
+// Na maquininha, mostra também se foi débito, crédito ou Pix
+const SPECIFIC_METHODS = ["CREDITO", "DEBITO", "PIX", "DINHEIRO", "CAIXA_SEM_INTERNET"];
+function orderPaymentLabel(order) {
+  const base = paymentMethodLabel(order.paymentMethod);
+  const type = PAYMENT_METHOD_LABEL[order.terminalPaymentType];
+  if (!type || SPECIFIC_METHODS.includes(order.paymentMethod)) return base;
+  return order.paymentMethod && order.paymentMethod !== "nao_informado"
+    ? `${base} · ${type}`
+    : type;
+}
+
+// Selo da linha: só a forma, para bater o olho sem abrir o pedido
+function paidWithLabel(order) {
+  if (order.paymentStatus !== "APROVADO") return null;
+  if (["CREDITO", "DEBITO", "PIX", "DINHEIRO"].includes(order.paymentMethod)) {
+    return PAYMENT_METHOD_LABEL[order.paymentMethod];
+  }
+  return PAYMENT_METHOD_LABEL[order.terminalPaymentType] ?? null;
+}
+
 function parseMaybeJson(value) {
   if (!value) return null;
   if (typeof value !== "string") return value;
@@ -448,7 +468,7 @@ function AdminOrderHistoryPage() {
                 <button
                   type="button"
                   onClick={() => setExpandedId(isExpanded ? null : order.id)}
-                  className="flex flex-1 items-center justify-between gap-3 text-left min-w-0"
+                  className="flex flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-left min-w-0"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="shrink-0 text-xs font-bold text-gray-500 uppercase tracking-wide">
@@ -477,7 +497,7 @@ function AdminOrderHistoryPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="hidden text-xs text-smoke sm:block">
                       {formatDate(order.createdAt)}
                     </span>
@@ -486,6 +506,11 @@ function AdminOrderHistoryPage() {
                     >
                       {getOrderStatusLabel(order, t)}
                     </span>
+                    {paidWithLabel(order) && (
+                      <span className="rounded-xl bg-blue-100 px-2 py-1 text-xs font-bold text-blue-800">
+                        {paidWithLabel(order)}
+                      </span>
+                    )}
                     <span
                       className={`rounded-xl px-2 py-1 text-xs font-bold ${PAYMENT_CLASS[order.paymentStatus] ?? "bg-gray-100 text-gray-700"}`}
                     >
@@ -598,7 +623,7 @@ function AdminOrderHistoryPage() {
                         Pagamento:
                       </span>{" "}
                       {order.paymentStatus} ·{" "}
-                      {paymentMethodLabel(order.paymentMethod)}
+                      <strong>{orderPaymentLabel(order)}</strong>
                     </p>
                     {order.assignedMotoboy && (
                       <p>
