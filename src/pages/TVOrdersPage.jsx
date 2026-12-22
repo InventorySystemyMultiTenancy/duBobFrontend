@@ -66,7 +66,7 @@ const MAX_TILES = 40;
 
 const STATUS_CONFIG = {
   PREPARANDO: {
-    title: "Pedido Preparando",
+    title: "Pedido em Preparo",
     subtitle: "Seu pedido está em preparo",
     panel: "border-secondary/50 bg-white",
     text: "text-primary",
@@ -89,7 +89,7 @@ function getOrderCode(order) {
 
 function getOrderDetail(order) {
   if (isCounterOrder(order)) return "Balcão";
-  if (order.isPickup) return "Retirada";
+  if (order.isPickup) return "Cliente";
   if (order.mesaId) return "Mesa";
   if (order.comandaId) return "Comanda";
   return "Entrega";
