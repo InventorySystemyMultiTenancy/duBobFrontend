@@ -44,6 +44,9 @@ const TOTEM_DONE_SECONDS = 20;
 const TOTEM_OFFLINE_DONE_SECONDS = 15;
 // Pagar em dinheiro no caixa pelo totem
 const TOTEM_CASH_PAYMENT = true;
+// Pagamento online (Pix/cartão pelo site) desligado a pedido da loja: o cliente
+// paga com cartão na entrega ou retirada. Para voltar a mostrar, troque para true.
+const ONLINE_PAYMENT = false;
 
 const currency = (v) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -139,7 +142,9 @@ function CheckoutPage() {
   const currentTotemSlug = localStorage.getItem(TOTEM_SLUG_KEY);
   const currentTotemName = localStorage.getItem(TOTEM_NAME_KEY);
   const currentTotemPath = currentTotemSlug ? `/${currentTotemSlug}` : "/totem";
-  const [paymentMode, setPaymentMode] = useState("online");
+  const [paymentMode, setPaymentMode] = useState(
+    ONLINE_PAYMENT ? "online" : "presencial",
+  );
   // No totem, retoma a espera se a página recarregou no meio do pagamento.
   const [waitingOrderId, setWaitingOrderId] = useState(() =>
     isTotemMode ? getTotemPendingOrder() : null,
@@ -398,7 +403,7 @@ function CheckoutPage() {
     queryFn: async () =>
       (await api.get("/payments/online-provider")).data?.data?.provider ??
       "MERCADO_PAGO",
-    enabled: isAuthenticated && !isTotemMode,
+    enabled: ONLINE_PAYMENT && isAuthenticated && !isTotemMode,
     staleTime: 60 * 1000,
   });
   const usesSumUpOnline = !isTotemMode && onlineProvider === "SUMUP";
@@ -1377,30 +1382,32 @@ function CheckoutPage() {
 
             <div className="rounded-3xl shadow-card ring-1 ring-primary/5 bg-white p-5">
               <h2 className="font-display text-xl text-primary">Pagamento</h2>
-              <div className="mt-3 flex rounded-2xl border border-gray-200 bg-gray-50 p-1">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMode("online")}
-                  className={`flex-1 rounded-full py-3 text-sm font-semibold transition ${
-                    paymentMode === "online"
-                      ? "bg-secondary text-white shadow"
-                      : "text-gray-500 hover:text-gray-700"
-                  }`}
-                >
-                  💳 Pagar Online
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentMode("presencial")}
-                  className={`flex-1 rounded-full py-3 text-sm font-semibold transition ${
-                    paymentMode === "presencial"
-                      ? "bg-white text-gray-900 shadow"
-                      : "text-gray-500 hover:text-gray-700"
-                  }`}
-                >
-                  💳 Na entrega (só cartão)
-                </button>
-              </div>
+              {ONLINE_PAYMENT && (
+                <div className="mt-3 flex rounded-2xl border border-gray-200 bg-gray-50 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMode("online")}
+                    className={`flex-1 rounded-full py-3 text-sm font-semibold transition ${
+                      paymentMode === "online"
+                        ? "bg-secondary text-white shadow"
+                        : "text-gray-500 hover:text-gray-700"
+                    }`}
+                  >
+                    💳 Pagar Online
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMode("presencial")}
+                    className={`flex-1 rounded-full py-3 text-sm font-semibold transition ${
+                      paymentMode === "presencial"
+                        ? "bg-white text-gray-900 shadow"
+                        : "text-gray-500 hover:text-gray-700"
+                    }`}
+                  >
+                    💳 Na entrega (só cartão)
+                  </button>
+                </div>
+              )}
 
               {paymentMode === "online" && usesSumUpOnline ? (
                 <div className="mt-3 rounded-2xl border border-primary/10 bg-gray-50 p-4">
