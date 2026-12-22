@@ -404,7 +404,7 @@ export function MenuBuilder({ afterAdd }) {
 
     if (!product?.id) return;
 
-    const name = `${line.title} - ${flavor} ${size.label} (${size.ml})`;
+    const name = `Milk Shake ${line.title} - ${flavor} ${size.label} (${size.ml})`;
     const observation = `Sabor: ${flavor} | Linha: ${line.title} | Tamanho: ${size.label} ${size.ml}`;
 
     addItem({

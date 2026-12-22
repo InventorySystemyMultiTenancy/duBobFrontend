@@ -1,10 +1,16 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMenuProducts } from "../lib/useMenuProducts.js";
 import {
+  ACAI_EXTRA_ADDON_ID,
+  ACAI_PREMIUM_CATEGORY,
+  ACAI_SUGGESTION_CATEGORY,
   MILKSHAKE_COMPLEMENT_CATEGORY,
+  isAcaiCartItem,
   isMilkshakeCartItem,
   paidComplementOptions,
+  togglePaidAddon,
 } from "../lib/paidComplements.js";
+import TotemOrderItem from "../components/TotemOrderItem.jsx";
 import CardMachineIllustration from "../components/CardMachineIllustration.jsx";
 import toast from "react-hot-toast";
 import { QRCodeSVG } from "qrcode.react";
@@ -118,24 +124,20 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
   const { t } = useTranslation();
-  const { items, subtotal, clearCart, updateItem } = useCart();
-  // Totem: tocar num milk shake abre o "turbinar" ali mesmo
-  const [turboKey, setTurboKey] = useState(null);
+  const { items, subtotal, clearCart, updateItem, removeItem } = useCart();
   const { data: menuProducts = [] } = useMenuProducts();
+  // Totem: complementos pagos sugeridos em cada item na conferência do pedido
   const milkshakeComplements = paidComplementOptions(
     menuProducts,
     MILKSHAKE_COMPLEMENT_CATEGORY,
   );
-  const toggleTurbo = (item, option) => {
-    const addons = item.addons ?? [];
-    const next = addons.some((addon) => addon.id === option.id)
-      ? addons.filter((addon) => addon.id !== option.id)
-      : [...addons, { id: option.id, nome: option.name, price: option.price }];
-    updateItem(item.key, (current) => ({
-      ...current,
-      addons: next,
-      payload: { ...current.payload, addonIds: next.map((addon) => addon.id) },
-    }));
+  const acaiComplements = [
+    ...paidComplementOptions(menuProducts, ACAI_SUGGESTION_CATEGORY),
+    ...paidComplementOptions(menuProducts, ACAI_PREMIUM_CATEGORY),
+  ];
+  const suggestionsFor = (item) => {
+    if (isMilkshakeCartItem(item)) return milkshakeComplements;
+    return isAcaiCartItem(item) ? acaiComplements : [];
   };
   const isTotemMode = localStorage.getItem("pc_totem_mode") === "true";
   const currentTotemId = localStorage.getItem(TOTEM_ID_KEY);
@@ -999,82 +1001,29 @@ function CheckoutPage() {
         ) : (
           <>
             {/* Itens: ocupam o espaço que sobrar */}
-            <section className="mt-[2vh] min-h-0 flex-1 overflow-y-auto rounded-3xl bg-white p-[2.5vh] shadow-card ring-1 ring-primary/5">
+            <section className="mt-[2vh] min-h-0 flex-1 overflow-y-auto rounded-3xl bg-white p-[1.2vh] shadow-card ring-1 ring-primary/5">
               <ul className="space-y-[1.5vh]">
-                {items.map((item) => {
-                  const canTurbo =
-                    isMilkshakeCartItem(item) && milkshakeComplements.length > 0;
-                  const isOpen = canTurbo && turboKey === item.key;
-                  return (
-                    <li key={item.key} className="rounded-2xl bg-accent/60 p-[2vh]">
-                      <button
-                        type="button"
-                        disabled={!canTurbo}
-                        onClick={() => setTurboKey(isOpen ? null : item.key)}
-                        className="flex w-full items-start justify-between gap-4 text-left disabled:cursor-default"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-[clamp(1.75rem,3.4vh,3rem)] font-black leading-tight">
-                            {item.nome || item.title || "Item"}
-                          </p>
-                          {item.addons?.length > 0 && (
-                            <p className="mt-1 text-[clamp(1.25rem,2.4vh,2rem)] font-bold text-secondary">
-                              {item.addons
-                                .map((addon) => `+ ${addon.nome || addon.name}`)
-                                .join("  ")}
-                            </p>
-                          )}
-                          {canTurbo && (
-                            <span className="mt-[1vh] inline-block rounded-full bg-secondary px-4 py-1 text-[clamp(1.1rem,2.2vh,1.75rem)] font-black text-white">
-                              {isOpen ? "✓ Pronto" : "🚀 Toque para turbinar"}
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 rounded-2xl bg-secondary px-4 py-1 text-[clamp(1.75rem,3.4vh,3rem)] font-black text-white">
-                          {item.quantity}x
-                        </span>
-                      </button>
-                      {isOpen && (
-                        <div className="mt-[1.5vh] grid grid-cols-2 gap-3">
-                          {milkshakeComplements.map((option) => {
-                            const selected = (item.addons ?? []).some(
-                              (addon) => addon.id === option.id,
-                            );
-                            return (
-                              <button
-                                key={option.id}
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => toggleTurbo(item, option)}
-                                className={`flex flex-col items-center justify-center rounded-2xl border-4 px-3 py-[1.5vh] text-center font-black active:scale-[0.97] ${
-                                  selected
-                                    ? "border-secondary bg-secondary text-white"
-                                    : "border-secondary/30 bg-white text-primary"
-                                }`}
-                              >
-                                <span className="text-[clamp(1.4rem,2.8vh,2.4rem)] leading-tight">
-                                  {selected ? "✓ " : "+ "}
-                                  {option.name}
-                                </span>
-                                <span className={`text-[clamp(1.2rem,2.4vh,2rem)] ${selected ? "text-white" : "text-secondary"}`}>
-                                  {selected ? "Adicionado" : `+ ${currency(option.price)}`}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
+                {items.map((item) => (
+                  <TotemOrderItem
+                    key={item.key}
+                    item={item}
+                    suggestions={suggestionsFor(item)}
+                    canRemoveAddon={(addon) => addon.id !== ACAI_EXTRA_ADDON_ID}
+                    onToggleAddon={(option) =>
+                      updateItem(item.key, (current) => togglePaidAddon(current, option))
+                    }
+                    onRemove={() => removeItem(item.key)}
+                    disabled={isLoading}
+                  />
+                ))}
               </ul>
             </section>
 
             {/* Total + pagar */}
-            <section className="mt-[2vh] shrink-0 space-y-[1.8vh]">
-              <div className="flex items-center justify-between rounded-3xl bg-white px-[3vw] py-[2vh] shadow-card ring-1 ring-primary/5">
-                <span className="text-[clamp(2.25rem,5vh,4.5rem)] font-black">Total</span>
-                <span className="text-[clamp(2.75rem,6vh,5.5rem)] font-black text-secondary">
+            <section className="mt-[1.5vh] shrink-0 space-y-[1.3vh]">
+              <div className="flex items-center justify-between rounded-3xl bg-white px-[3vw] py-[0.8vh] shadow-card ring-1 ring-primary/5">
+                <span className="text-[clamp(2rem,3.6vh,3.5rem)] font-black">Total</span>
+                <span className="text-[clamp(2.25rem,4.4vh,4.25rem)] font-black text-secondary">
                   {currency(subtotal)}
                 </span>
               </div>
@@ -1083,38 +1032,34 @@ function CheckoutPage() {
                 type="button"
                 disabled={!canConfirm}
                 onClick={handleTotemTerminalCheckout}
-                className="flex w-full flex-col items-center justify-center rounded-3xl bg-secondary px-6 py-[3.5vh] text-white shadow-2xl ring-8 ring-secondary/20 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full flex-col items-center justify-center rounded-3xl bg-secondary px-6 py-[1.8vh] text-white shadow-2xl ring-8 ring-secondary/20 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span className="text-[clamp(2.75rem,6.5vh,6rem)] font-black uppercase leading-none">
+                <span className="text-[clamp(2.5rem,4.8vh,4.75rem)] font-black uppercase leading-none">
                   {isLoading ? "Enviando..." : "💳 Pagar"}
                 </span>
                 {!isLoading && (
-                  <span className="mt-[1vh] text-[clamp(1.5rem,3vh,2.5rem)] font-bold">
+                  <span className="mt-[0.6vh] text-[clamp(1.25rem,2.2vh,2rem)] font-bold">
                     Toque aqui e pague na maquininha (cartão ou Pix)
                   </span>
                 )}
               </button>
 
+              {/* Dinheiro: bem pequeno, para a maquininha ser a escolha principal */}
               {TOTEM_CASH_PAYMENT && (
                 <button
                   type="button"
                   disabled={!canConfirm}
                   onClick={handleTotemCashCheckout}
-                  className="flex w-full flex-col items-center justify-center rounded-3xl border-[6px] border-emerald-600 bg-white px-6 py-[2.8vh] text-emerald-700 shadow-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mx-auto block rounded-full border-2 border-emerald-600 bg-white px-6 py-[0.7vh] text-[clamp(1rem,1.5vh,1.4rem)] font-bold text-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span className="text-[clamp(2.25rem,5vh,4.5rem)] font-black uppercase leading-none">
-                    💵 Pagar em dinheiro
-                  </span>
-                  <span className="mt-[1vh] text-[clamp(1.25rem,2.6vh,2.25rem)] font-bold">
-                    Toque aqui e pague no caixa
-                  </span>
+                  💵 Pagar em dinheiro no caixa
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => navigate("/cardapio")}
-                className="w-full rounded-3xl border-4 border-primary/15 bg-white px-6 py-[2.2vh] text-[clamp(1.5rem,3.2vh,2.75rem)] font-black text-primary active:scale-[0.98]"
+                className="w-full rounded-3xl border-4 border-primary/15 bg-white px-6 py-[1vh] text-[clamp(1.4rem,2.5vh,2.25rem)] font-black text-primary active:scale-[0.98]"
               >
                 ← Voltar e mudar o pedido
               </button>
