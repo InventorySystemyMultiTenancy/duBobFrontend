@@ -40,8 +40,8 @@ import IfoodOrderPanel from "../components/IfoodOrderPanel.jsx";
 import StoreCancelPanel from "../components/StoreCancelPanel.jsx";
 
 // Painel Delivery: chegam os pedidos do site e do iFood. Quem atende vê tudo
-// do pedido, aceita (acertando se o cliente já pagou) e imprime o papel da
-// entrega, ou recusa com o motivo (o cliente do site recebe no WhatsApp; no
+// do pedido, aceita (sem pagamento confirmado, entra como "paga na entrega" e
+// é marcado como pago depois) e imprime o papel da entrega, ou recusa com o motivo (o cliente do site recebe no WhatsApp; no
 // iFood vale o cancelamento do iFood). O resto também é aqui: preparar, marcar
 // pronto, despachar e confirmar a entrega (não existe mais a cozinha delivery).
 
@@ -87,11 +87,11 @@ function PaymentBadge({ order }) {
   );
 }
 
-// Escolha de como o cliente pagou (ou "paga na entrega")
-function PaymentChoice({ onPaid, onUnpaid, unpaidLabel, busy }) {
+// "Marcar como pago": escolha de como o cliente pagou
+function PaymentChoice({ onPaid, onBack, busy }) {
   return (
     <div className="space-y-2">
-      <p className="text-xs font-bold uppercase tracking-wide text-gray-500">O cliente já pagou?</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Como o cliente pagou?</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {PAY_METHODS.map((method) => (
           <button
@@ -105,16 +105,14 @@ function PaymentChoice({ onPaid, onUnpaid, unpaidLabel, busy }) {
           </button>
         ))}
       </div>
-      {onUnpaid && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onUnpaid}
-          className="ui-btn ui-btn-accent w-full border-2 border-gold py-3 text-base hover:border-primary"
-        >
-          {unpaidLabel}
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onBack}
+        className="ui-btn ui-btn-sm ui-btn-outline w-full"
+      >
+        Voltar
+      </button>
     </div>
   );
 }
@@ -206,10 +204,9 @@ function OrderDetails({ order }) {
 }
 
 function NewOrderCard({ order, now, onAccept, accepting, onRefuse, refusing }) {
-  const [choosingPayment, setChoosingPayment] = useState(false);
   const ifood = isIfoodOrder(order);
-  // Pedido do site sem pagamento confirmado: pergunta antes de aceitar
-  const askPayment = !ifood && !isPaid(order);
+  // Pedido do site sem pagamento confirmado: entra como "paga na entrega"
+  const payLater = !ifood && !isPaid(order);
   const waited = minutesSince(order.createdAt, now);
 
   return (
@@ -240,34 +237,14 @@ function NewOrderCard({ order, now, onAccept, accepting, onRefuse, refusing }) {
           </p>
         )}
 
-        {choosingPayment ? (
-          <div className="rounded-2xl bg-green-50 p-3 ring-1 ring-green-200">
-            <PaymentChoice
-              busy={accepting}
-              onPaid={(forma) => onAccept({ order, pagamento: "PAGO", formaPagamento: forma })}
-              onUnpaid={() => onAccept({ order, pagamento: "NA_ENTREGA" })}
-              unpaidLabel={
-                order.isPickup ? "Ainda não pagou: paga na retirada" : "Ainda não pagou: paga na entrega"
-              }
-            />
-            <button
-              type="button"
-              onClick={() => setChoosingPayment(false)}
-              className="mt-2 w-full py-1 text-xs font-bold text-gray-500"
-            >
-              Voltar
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={accepting || refusing}
-            onClick={() => (askPayment ? setChoosingPayment(true) : onAccept({ order }))}
-            className="ui-btn ui-btn-lg ui-btn-success w-full text-lg"
-          >
-            {accepting ? "Aceitando..." : "✓ Aceitar e imprimir"}
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={accepting || refusing}
+          onClick={() => onAccept(payLater ? { order, pagamento: "NA_ENTREGA" } : { order })}
+          className="ui-btn ui-btn-lg ui-btn-success w-full text-lg"
+        >
+          {accepting ? "Aceitando..." : "✓ Aceitar e imprimir"}
+        </button>
 
         {ifood ? (
           <p className="text-center text-xs text-gray-500">
@@ -550,8 +527,7 @@ function ActiveOrderCard({
               onSetPayment({ orderId: order.id, paymentStatus: "APROVADO", paymentMethod: forma });
               setPaying(false);
             }}
-            onUnpaid={() => setPaying(false)}
-            unpaidLabel="Voltar"
+            onBack={() => setPaying(false)}
           />
         </div>
       )}
